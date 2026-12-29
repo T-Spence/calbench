@@ -1,0 +1,1606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MK3S Calibration Bench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: inspection-sheet bench — step rail on the left, worksheet (explain → set → print → measure) on the right */
+:root{
+  --paper:#F1F3EF; --panel:#FBFCFA; --ink:#1A201E; --muted:#5D6863; --rule:#D2D8D2; --rule-strong:#AEB8B1;
+  --accent:#0A7468; --accent-ink:#FFFFFF; --accent-soft:#DCEEEA; --hi:#C98A12; --hi-soft:#FBF0D6;
+  --good:#2D7A4C; --warn:#B4561B; --warn-soft:#FBE7DA; --code-bg:#E7EBE6;
+  --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#121614; --panel:#191E1C; --ink:#E4E9E5; --muted:#97A39D; --rule:#2B3330; --rule-strong:#45504B;
+  --accent:#3BBDA9; --accent-ink:#0B1513; --accent-soft:#16302B; --hi:#E6B140; --hi-soft:#2F2714;
+  --good:#5FBF86; --warn:#E58A4F; --warn-soft:#33221A; --code-bg:#0E1210; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#121614; --panel:#191E1C; --ink:#E4E9E5; --muted:#97A39D; --rule:#2B3330; --rule-strong:#45504B;
+  --accent:#3BBDA9; --accent-ink:#0B1513; --accent-soft:#16302B; --hi:#E6B140; --hi-soft:#2F2714;
+  --good:#5FBF86; --warn:#E58A4F; --warn-soft:#33221A; --code-bg:#0E1210; color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+*{box-sizing:border-box}
+html{padding-block:env(safe-area-inset-top,0px) env(safe-area-inset-bottom,0px)}
+body{margin:0}
+[hidden]{display:none!important}
+img{max-width:100%}
+a.btn,label.btn{text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+.status>span{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.app{max-width:1320px;margin:0 auto;padding-block:20px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0;letter-spacing:.01em}
+.mono,input,select,code,pre,.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* top bar */
+.top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:14px}
+.brand h1{font-size:clamp(28px,4vw,38px);text-transform:uppercase;line-height:1}
+.brand .sub{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:6px;letter-spacing:.04em}
+.fil{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fil label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.fil select{min-width:170px;padding:8px 10px;border:1px solid var(--rule-strong);background:var(--panel);border-radius:4px;font-size:14px;font-family:var(--f-body);font-weight:600}
+.btn{padding:8px 14px;border:1px solid var(--rule-strong);background:var(--panel);border-radius:4px;font-size:14px;font-weight:600}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+.status{font-family:var(--f-mono);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--rule-strong);display:inline-block}
+.status.ok i{background:var(--good)} .status.local i{background:var(--hi)} .status.err i{background:var(--warn)}
+
+/* settings drawers */
+.drawers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px;margin-top:14px}
+details.drawer{border:1px solid var(--rule);background:var(--panel);border-radius:4px}
+details.drawer>summary{list-style:none;padding:10px 14px;display:flex;justify-content:space-between;gap:12px;align-items:center;cursor:pointer;font-weight:600}
+details.drawer>summary::-webkit-details-marker{display:none}
+details.drawer>summary .peek{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+details.drawer>summary::after{content:"+";font-family:var(--f-mono);color:var(--muted)}
+details.drawer[open]>summary::after{content:"–"}
+.drawer .body{padding:4px 14px 14px;border-top:1px solid var(--rule)}
+.newfil{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:10px 12px;background:var(--hi-soft);border-radius:4px}
+.newfil input{padding:7px 9px;border:1px solid var(--rule-strong);border-radius:4px;background:var(--panel);min-width:0;flex:1 1 180px}
+.namepv{padding:7px 0;font-weight:600}
+.newfil select{padding:7px 9px;border:1px solid var(--rule-strong);border-radius:4px;background:var(--panel)}
+
+/* form grid */
+.grid-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px;margin-top:10px}
+.fld{display:flex;flex-direction:column;gap:3px;min-width:0}
+.fld>span{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.inp{display:flex;align-items:stretch;border:1px solid var(--rule-strong);border-radius:4px;background:var(--panel);overflow:hidden}
+.inp:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.inp input,.inp select{border:0;background:transparent;padding:7px 8px;width:100%;min-width:0;font-size:14px;outline:none}
+.inp b{font-weight:400;font-family:var(--f-mono);font-size:12px;color:var(--muted);padding:0 8px;display:flex;align-items:center;background:var(--code-bg);white-space:nowrap}
+.fld.chk{grid-column:span 2;justify-content:flex-start}
+.fld .chkrow{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
+.fld .chkrow input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.fld .chkrow input:disabled + span{color:var(--muted)}
+.fld .hint{font-size:12px;color:var(--muted);line-height:1.35}
+textarea.notes{width:100%;min-height:60px;border:1px solid var(--rule-strong);border-radius:4px;background:var(--panel);padding:8px;font-size:14px;resize:vertical}
+.row-end{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px;align-items:center}
+
+/* layout */
+.layout{display:grid;grid-template-columns:236px minmax(0,1fr);gap:32px;margin-top:22px;align-items:start}
+.rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+.rail h2{font-size:13px;font-family:var(--f-body);font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px}
+.rail ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;border-left:2px solid var(--rule)}
+.rail li button{width:100%;text-align:left;display:grid;grid-template-columns:30px minmax(0,1fr) 16px;gap:8px;align-items:center;padding:8px 10px 8px 12px;margin-left:-2px;border:0;border-left:2px solid transparent;background:transparent;border-radius:0 4px 4px 0}
+.rail li button:hover{background:var(--panel)}
+.rail li button[aria-current="step"]{border-left-color:var(--accent);background:var(--accent-soft)}
+.rail .n{font-family:var(--f-display);font-weight:700;font-size:22px;line-height:1;color:var(--muted)}
+.rail [aria-current="step"] .n{color:var(--accent)}
+.rail .t{font-weight:600;font-size:14px;line-height:1.25}
+.rail .t small{display:block;font-weight:400;color:var(--muted);font-size:12px;font-family:var(--f-mono)}
+.rail .ck{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--rule-strong)}
+.rail .ck.other{border-color:var(--hi);border-width:2px;border-style:dashed}
+.rail .ck.done{background:var(--good);border-color:var(--good);position:relative}
+.rail .ck.done::after{content:"";position:absolute;left:4.5px;top:2px;width:4px;height:7px;border:solid var(--panel);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.optbadge{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);border:1px solid var(--rule);border-radius:3px;padding:2px 6px;vertical-align:middle;margin-left:6px}
+.rail .order{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.45;padding-left:12px}
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);gap:18px}
+  .rail{position:static}
+  .rail ol{flex-direction:row;overflow-x:auto;border-left:0;border-bottom:2px solid var(--rule);padding-bottom:2px;scrollbar-width:thin}
+  .rail li{flex:0 0 auto}
+  .rail li button{grid-template-columns:auto auto 14px;margin:0 0 -4px;border-left:0;border-bottom:2px solid transparent;border-radius:4px 4px 0 0;padding:8px 10px}
+  .rail li button[aria-current="step"]{border-bottom-color:var(--accent)}
+  .rail .t small{display:none}
+  .rail .order{display:none}
+  .rail li.opt .t::after{content:" · optional";font-weight:400;color:var(--muted)}
+}
+
+/* step worksheet */
+.stephead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:end;padding-bottom:14px;border-bottom:1px solid var(--rule)}
+.stephead .big{font-family:var(--f-display);font-weight:700;font-size:clamp(56px,8vw,84px);line-height:.8;color:var(--accent);grid-row:span 2}
+.stephead h2{font-size:clamp(26px,3.4vw,36px);line-height:1.05;text-transform:uppercase}
+.stephead p{margin:0;color:var(--muted);max-width:62ch}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:28px;margin-top:20px;align-items:start}
+@media (max-width:1180px){.cols{grid-template-columns:minmax(0,1fr)}}
+.sec{margin-bottom:22px}
+.sec h3{font-size:15px;font-family:var(--f-body);font-weight:600;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.sec h3::after{content:"";flex:1;height:1px;background:var(--rule)}
+.explain p{margin:0 0 10px;max-width:66ch}
+.explain ul{margin:0 0 10px;padding-left:18px;max-width:64ch}
+.explain li{margin-bottom:4px}
+.tradeoff{border-left:3px solid var(--hi);background:var(--hi-soft);padding:10px 14px;border-radius:0 4px 4px 0}
+.tradeoff p:last-child,.tradeoff ul:last-child{margin-bottom:0}
+code{background:var(--code-bg);padding:1px 5px;border-radius:3px;font-size:.88em}
+
+/* preview */
+.card{border:1px solid var(--rule);background:var(--panel);border-radius:4px}
+.pv-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.pv-head strong{font-size:13px;text-transform:uppercase;letter-spacing:.08em}
+.seg{display:inline-flex;border:1px solid var(--rule-strong);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:4px 10px;font-size:12px;font-family:var(--f-mono)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.canvas-wrap{position:relative;width:100%;aspect-ratio:4/3;max-width:100%}
+canvas#pv{width:100%;height:100%;display:block}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule)}
+.stats div{padding:8px 12px;border-right:1px solid var(--rule);min-width:0}
+.stats div:last-child{border-right:0}
+.stats span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.stats b{font-family:var(--f-mono);font-weight:500;font-size:15px}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(2){border-right:0}.stats div:nth-child(-n+2){border-bottom:1px solid var(--rule)}}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-top:1px solid var(--rule);align-items:center}
+.actions .msg{font-size:13px;color:var(--muted);flex:1 1 200px}
+.bands{max-height:300px;overflow:auto;border-top:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 12px;border-bottom:1px solid var(--rule)}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--panel)}
+td.num,th.num{text-align:right}
+td .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px;vertical-align:-1px}
+tr.warn td{color:var(--warn)}
+tr.pick td{background:var(--hi-soft)}
+details.code{border-top:1px solid var(--rule)}
+details.code summary{padding:10px 12px;cursor:pointer;font-size:13px;color:var(--muted)}
+details.code pre{margin:0;padding:12px;background:var(--code-bg);max-height:340px;overflow:auto;font-size:12px;line-height:1.5}
+
+/* result */
+.result{border:1px solid var(--rule-strong);border-radius:4px;background:var(--panel)}
+.result .rb{padding:12px 14px}
+.out{margin-top:12px;display:grid;gap:6px}
+.out .kv{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--rule);padding-bottom:4px}
+.out .kv span{color:var(--muted);font-size:14px}
+.out .kv b{font-family:var(--f-mono);font-weight:500}
+.out .kv.main b{color:var(--accent);font-size:18px}
+.out pre{margin:6px 0 0;padding:10px;background:var(--code-bg);border-radius:4px;font-size:13px;overflow-x:auto}
+.note{font-size:13px;padding:8px 10px;border-radius:4px;background:var(--accent-soft);margin-top:6px}
+.note.warn{background:var(--warn-soft)}
+.empty{color:var(--muted);font-size:14px;margin-top:10px}
+.saved-line{font-family:var(--f-mono);font-size:12px;color:var(--good)}
+
+/* summary */
+.sumtable td:nth-child(2){font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sumtable td:nth-child(3){color:var(--muted);font-size:13px}
+.tablewrap{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:4px;font-size:14px;z-index:20;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:no-preference){.toast{animation:pop .18s ease-out}@keyframes pop{from{opacity:0;transform:translate(-50%,6px)}}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1>MK3S Calibration Bench</h1>
+      <div class="sub" id="printerLine">PRUSA MK3S · 0.4 NOZZLE · 1.75 MM · LINEAR ADVANCE 1.5</div>
+    </div>
+    <div class="fil">
+      <label for="prSel">Printer</label>
+      <select id="prSel"></select>
+      <label for="filSel">Filament</label>
+      <select id="filSel"></select>
+      <button class="btn" id="newBtn" type="button">New filament</button>
+      <span class="status" id="status"><i></i><span>Connecting…</span></span>
+      <span class="status" id="octoStatus"><i></i><span>OctoPrint…</span></span>
+    </div>
+  </header>
+
+  <div id="newWrap" hidden>
+    <form class="newfil" id="newForm">
+      <input id="newBrand" placeholder="Brand, e.g. EconoFil" required>
+      <select id="newMat" aria-label="Type"></select>
+      <input id="newMod" placeholder="Modifier (optional), e.g. Matte">
+      <input id="newColour" placeholder="Colour, e.g. Pastel Green">
+      <button class="btn primary" type="submit">Create</button>
+      <button class="btn ghost" type="button" id="newCancel">Cancel</button>
+    </form>
+  </div>
+
+  <div class="drawers">
+    <details class="drawer" id="filDrawer">
+      <summary><span>Filament settings</span><span class="peek" id="filPeek"></span></summary>
+      <div class="body" id="filBody"></div>
+    </details>
+    <details class="drawer" id="prDrawer">
+      <summary><span>Printer settings</span><span class="peek" id="prPeek"></span></summary>
+      <div class="body" id="prBody"></div>
+    </details>
+  </div>
+
+  <div class="layout">
+    <nav class="rail" aria-label="Calibration steps">
+      <h2>Calibration order</h2>
+      <ol id="rail"></ol>
+      <p class="order">Run top to bottom. Each test prints with the values saved by the tests above it, so a result only moves forward once you save it.</p>
+    </nav>
+    <main id="main"></main>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const f = (n, d = 3) => { const v = +(+n).toFixed(d); return String(Object.is(v, -0) ? 0 : v); };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "filament";
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+
+/* ---------- material starting points (Prusa-profile ballpark, not gospel) ---------- */
+const MAT = {
+  PLA:  {temp:215, bed:60,  fan:100, speed:45, retract:0.8, rspeed:35, k15:0.05, k10:30, mvs:15,  hi:230, lo:195},
+  PETG: {temp:240, bed:85,  fan:40,  speed:40, retract:0.8, rspeed:35, k15:0.08, k10:45, mvs:8,   hi:250, lo:220},
+  ASA:  {temp:260, bed:105, fan:15,  speed:40, retract:0.8, rspeed:35, k15:0.04, k10:30, mvs:12,  hi:270, lo:240},
+  TPU:  {temp:230, bed:50,  fan:50,  speed:20, retract:0.6, rspeed:25, k15:0,    k10:0,  mvs:1.5, hi:240, lo:210}
+};
+const PR_DEF = {nozzle:0.4, fil:1.75, layer:0.2, width:0.45, travel:180, zhop:0, purgeY:0, la:"1.5", bx:250, by:210, mmuSlot:0};
+// Printers come from the server (.env). This stand-in is used only if the server lists none.
+let PRINTERS = [{id: "default", name: "MK3S", model: "MK3S", mmu: false, enclosed: false, configured: false}];
+let PID = store.get("cb.pid", "default"), MACH = {};
+const PRN = () => PRINTERS.find(p => p.id === PID) || PRINTERS[0];
+const printerName = id => (PRINTERS.find(p => p.id === id) || {name: id}).name;
+function loadPR() { return Object.assign({}, PR_DEF, store.get("cb.printer." + PID, {})); }
+let PR = loadPR();
+
+/* ---------- filament naming: BRAND TYPE - MODIFIER COLOUR ---------- */
+// The name is built from the descriptors, never typed: "EconoFil PLA - Matte Pastel Green".
+function composeName(p) {
+  const head = [p.brand, p.material].map(x => (x || "").trim()).filter(Boolean).join(" ");
+  const tail = [p.modifier, p.colour].map(x => (x || "").trim()).filter(Boolean).join(" ");
+  return tail ? `${head} - ${tail}` : head;
+}
+// Words that describe the finish or blend rather than the colour, for splitting older names.
+const MODIFIER_WORDS = /^(matte|silk|satin|glossy|gloss|glow|metallic|marble|wood|sparkle|galaxy|glitter|translucent|transparent|clear|neon|dual|tri|rainbow|cf|gf|carbon|fiber|fibre|hf|hs|high|speed|flow|rapid|pro|plus|\+|tough|easy|lite|eco|recycled|basic)$/i;
+// Fill brand/modifier/colour from a free-text name typed before descriptors existed.
+function parseName(p) {
+  if (p.brand !== undefined) return p;
+  const [left, ...rest] = String(p.name || "").split(" - ");
+  const words = left.trim().split(/\s+/), mi = words.findIndex(w => w.toUpperCase() === String(p.material || "").toUpperCase());
+  p.brand = (mi >= 0 ? words.slice(0, mi) : words).join(" ");
+  let tail = rest.join(" - ").trim(), colour = (p.colour || "").trim();
+  if (mi >= 0 && mi < words.length - 1 && !tail) tail = words.slice(mi + 1).join(" ");  // "Overture PETG Black"
+  if (colour && tail.toLowerCase().endsWith(colour.toLowerCase())) tail = tail.slice(0, tail.length - colour.length).trim();
+  else if (!colour) {  // leading finish words are the modifier, the rest is the colour
+    const t = tail.split(/\s+/).filter(Boolean); let k = 0;
+    while (k < t.length - 1 && MODIFIER_WORDS.test(t[k])) k++;  // always leave at least one word as the colour
+    colour = t.slice(k).join(" "); tail = t.slice(0, k).join(" ");
+  }
+  p.modifier = tail; p.colour = colour;
+  return p;
+}
+const tileName = p => [p.brand, p.material].map(x => (x || "").trim()).filter(Boolean).join(" ") || p.name;
+const tileFinish = p => [p.modifier, p.colour].map(x => (x || "").trim()).filter(Boolean).join(" ");
+
+function newProfile(name, mat) {
+  const m = MAT[mat] || MAT.PETG;
+  return {id: "", name, brand: "", modifier: "", material: mat, temp: m.temp, bed: m.bed, fan: m.fan, speed: m.speed,
+    em: 1, k: PR.la === "1.5" ? m.k15 : m.k10, retract: m.retract, rspeed: m.rspeed, mvs: m.mvs,
+    colour: "", ofan: 0, notes: "", byPrinter: {}, updatedAt: 0};
+}
+
+/* ---------- G-code builder ---------- */
+function Builder(pf, pr, title) {
+  const g = {lines: [], segs: [], x: 0, y: 0, z: 0, ret: false, band: 0, e: 0, time: 0,
+    em: pf.em || 1, rd: pf.retract, rs: pf.rspeed};
+  const fa = Math.PI * (pr.fil / 2) ** 2;
+  g.c = s => g.lines.push(s);
+  g.area = (w, h) => (w - h) * h + Math.PI * h * h / 4;
+  g.retract = () => {
+    if (g.ret) return;
+    if (g.rd > 0) g.c(`G1 E-${f(g.rd)} F${Math.round(g.rs * 60)}`);
+    if (pr.zhop > 0) g.c(`G1 Z${f(g.z + pr.zhop)} F720`);
+    g.ret = true;
+  };
+  g.unretract = () => {
+    if (!g.ret) return;
+    if (pr.zhop > 0) g.c(`G1 Z${f(g.z)} F720`);
+    if (g.rd > 0) g.c(`G1 E${f(g.rd)} F${Math.round(g.rs * 60)}`);
+    g.ret = false;
+  };
+  g.travel = (x, y) => {
+    const d = Math.hypot(x - g.x, y - g.y); if (d < 1e-4) return;
+    if (d > 1) g.retract();
+    g.c(`G1 X${f(x)} Y${f(y)} F${Math.round(pr.travel * 60)}`);
+    g.segs.push({t: 0, x0: g.x, y0: g.y, x1: x, y1: y, z: g.z, b: g.band});
+    g.time += d / pr.travel; g.x = x; g.y = y;
+  };
+  g.ext = (x, y, speed, w, h, area) => {
+    g.unretract();
+    const d = Math.hypot(x - g.x, y - g.y); if (d < 1e-4) return;
+    const e = d * (area || g.area(w, h)) / fa * g.em;
+    g.c(`G1 X${f(x)} Y${f(y)} E${f(e, 5)} F${Math.round(speed * 60)}`);
+    g.segs.push({t: 1, x0: g.x, y0: g.y, x1: x, y1: y, z: g.z, b: g.band, w, h});
+    g.e += e; g.time += d / speed; g.x = x; g.y = y;
+  };
+  g.layer = z => { g.retract(); g.z = z; g.c(`G1 Z${f(z + (pr.zhop > 0 ? pr.zhop : 0))} F720`); };
+  g.fan = pct => g.c(pct > 0 ? `M106 S${Math.round(Math.min(100, pct) * 2.55)}` : "M107");
+  g.header = (temp, extra = []) => {
+    const py = pr.purgeY;
+    [`; ${title}`, `; generated by MK3S Calibration Bench`,
+     `; printer: ${PRN().name} (${PRN().model}${PRN().mmu ? ", MMU3 slot " + (pr.mmuSlot + 1) : ""})`,
+     `; filament: ${pf.name || "unsaved"} (${pf.material})`,
+     `; nozzle ${temp}C  bed ${pf.bed}C  EM ${f(g.em)}  K ${f(pf.k, 4)}  retract ${f(g.rd)}mm @ ${g.rs}mm/s`,
+     ...extra,
+     `M862.3 P "${PRN().model}" ; printer model check`, `M862.1 P${pr.nozzle} ; nozzle diameter check`,
+     "G90 ; absolute XYZ", "M83 ; relative extrusion",
+     `M104 S${temp}`, `M140 S${pf.bed}`, `M190 S${pf.bed}`, `M109 S${temp}`,
+     "G28 W ; home all without mesh", "G80 ; mesh bed leveling",
+     `M900 K${f(pf.k, 4)} ; linear advance`, "M221 S100", "M107",
+     "G1 Z0.2 F720", `G1 X0 Y${f(py)} F3000`,
+     ...(PRN().mmu ? [`T${pr.mmuSlot} ; MMU3: load slot ${pr.mmuSlot + 1} to the nozzle`] : []),
+     `G1 X60 Y${f(py)} E9 F1000 ; purge`, `G1 X100 Y${f(py)} E12.5 F1000 ; purge`,
+     ...(PRN().mmu ? [`G1 X140 Y${f(py)} E8 F1400 ; extra purge after an MMU load`] : [])].forEach(g.c);
+    g.x = PRN().mmu ? 140 : 100; g.y = py; g.z = 0.2; g.e += PRN().mmu ? 29.5 : 21.5;
+    g.retract();
+  };
+  g.footer = () => {
+    g.c("; ---- end ----"); g.retract();
+    ["M107", "M104 S0", "M140 S0", `G1 Z${f(Math.min(g.z + 10, 210))} F720`, "G1 X0 Y200 F3000", "M84"].forEach(g.c);
+  };
+  g.perims = (cx, cy, wx, wy, n, speed, w, h) => {
+    const s = w - h * (1 - Math.PI / 4);
+    for (let i = n - 1; i >= 0; i--) {
+      const o = w / 2 + i * s, x0 = cx - wx / 2 + o, x1 = cx + wx / 2 - o, y0 = cy - wy / 2 + o, y1 = cy + wy / 2 - o;
+      if (x1 <= x0 || y1 <= y0) continue;
+      g.travel(x0, y0); g.ext(x1, y0, speed, w, h); g.ext(x1, y1, speed, w, h); g.ext(x0, y1, speed, w, h); g.ext(x0, y0, speed, w, h);
+    }
+    return w / 2 + (n - 1) * s + s;
+  };
+  g.fill = (x0, y0, x1, y1, speed, w, h) => {
+    const s = w - h * (1 - Math.PI / 4);
+    let i = 0;
+    for (let y = y0; y <= y1 + 1e-6; y += s, i++) {
+      const a = i % 2 ? x1 : x0, b = i % 2 ? x0 : x1;
+      if (i === 0) g.travel(a, y); else g.ext(a, y, speed, w, h);
+      g.ext(b, y, speed, w, h);
+    }
+  };
+  return g;
+}
+
+/* ---------- the steps ---------- */
+const STEPS = [
+{
+  id: "esteps", n: 1, title: "Extruder E-steps", tag: "100 mm in = 100 mm?",
+  short: "Confirms that when the firmware asks for 100 mm of filament, 100 mm actually goes through the gears.",
+  explain: {
+    sets: `<p>The extruder's steps per millimetre (<code>M92 E</code>). The MK3S ships at <b>280</b> for its geared Bondtech-style drive.</p>`,
+    why: `<p>Every later test assumes the extruder is honest. If it under-feeds by 4%, the flow test will quietly raise every filament's extrusion multiplier by 4% to compensate, and you will be patching a machine problem in every profile you make.</p>`,
+    read: `<ul><li>Unload the PTFE or reach the filament above the extruder. Mark it <b>120 mm</b> above the intake.</li><li>Run the G-code. It homes, lifts Z to 50 mm, heats, then pushes the set length slowly so back-pressure doesn't skew it.</li><li>Measure from the intake to your mark. 20 mm left means it fed exactly 100 mm.</li></ul>`,
+    trade: `<p>A ruler and a marker are good to roughly ±1 mm, which is ±1% on 100 mm. The MK3S value is set by gear ratios, so it is usually within 1–2%. Only change E-steps if the error is above ~2% <i>and</i> repeats on a second run. Otherwise leave 280 and let the per-filament flow test absorb the small difference. E-steps is global to the printer; extrusion multiplier is per filament.</p>`
+  },
+  params: pf => [
+    {id: "temp", label: "Hotend", unit: "°C", v: pf.temp, step: 5},
+    {id: "len", label: "Extrude length", unit: "mm", v: 100, step: 10},
+    {id: "rate", label: "Feed rate", unit: "mm/min", v: 100, step: 10, hint: "100 mm/min ≈ 4 mm³/s: slow enough that the hotend never limits it."}
+  ],
+  view: "diagram",
+  gen(P, pf, pr) {
+    const g = Builder(pf, pr, "E-steps check");
+    [`; E-steps check — mark filament 120 mm above extruder intake first`,
+     "G90", "M83", "G28 W", "G1 Z50 F720", `M109 S${P.temp}`, "M117 Extruding - hands off",
+     "G92 E0"].forEach(g.c);
+    const n = Math.ceil(P.len / 50);
+    for (let i = 0; i < n; i++) g.c(`G1 E${f(Math.min(50, P.len - i * 50))} F${P.rate}`);
+    ["M400", "M117 Measure to your mark", "M104 S0", "M84 E"].forEach(g.c);
+    g.e = P.len; g.time = P.len / (P.rate / 60);
+    return {g, bands: []};
+  },
+  result: {
+    fields: (pf, P) => [
+      {id: "mark", label: "Mark above intake", unit: "mm", v: 120},
+      {id: "remain", label: "Distance left to mark", unit: "mm", v: ""},
+      {id: "cur", label: "Current E-steps", unit: "steps/mm", v: pf.esteps || 280}
+    ],
+    compute(R, P) {
+      if (!(R.remain >= 0) || R.remain === "") return null;
+      const actual = R.mark - R.remain; if (!(actual > 0)) return null;
+      const ns = R.cur * P.len / actual, err = (actual - P.len) / P.len * 100;
+      const small = Math.abs(err) < 2;
+      return {
+        kv: [["Actually fed", f(actual, 1) + " mm"], ["Error", (err > 0 ? "+" : "") + f(err, 1) + " %"], ["Calculated E-steps", f(ns, 1), true]],
+        code: `M92 E${f(ns, 1)}\nM500 ; store to EEPROM`,
+        note: small ? "Within 2%: inside the measuring error. Recommended: keep the current value and move on." : "More than 2% off. Re-run once to confirm, then send these two lines from OctoPrint's terminal.",
+        warn: !small, apply: {esteps: +f(ns, 1)}, label: `E-steps ${f(ns, 1)}`
+      };
+    }
+  }
+},
+{
+  id: "firstlayer", n: 2, title: "First layer", tag: "Live-Z",
+  short: "Sets how hard the first layer is squished into the sheet. Adhesion and bottom accuracy both come from this.",
+  explain: {
+    sets: `<p>The Live-Z offset stored on the printer for your current steel sheet. It is not in the G-code; you dial it in on the LCD while this pattern prints.</p>`,
+    why: `<p>Every test after this prints its first layer on the bed. The pressure-advance test is a single layer, so a bad squish makes it unreadable.</p>`,
+    read: `<ul><li>As the squares print, open <b>Tune → Live adjust Z</b> and turn the knob in 0.01–0.02 mm steps.</li><li><b>Too high:</b> round lines with gaps between them; the square falls apart when peeled.</li><li><b>Too low:</b> ridges and rough, see-through ripples; the nozzle drags.</li><li><b>Right:</b> lines fused flat into one sheet that peels in one piece with no gaps you can see light through.</li></ul>`,
+    trade: `<p>More squish improves adhesion and hides small mesh errors, but causes elephant's foot and, on PETG, can bond hard enough to tear smooth PEI. PETG usually wants 0.02–0.05 mm <i>less</i> squish than PLA; a glue-stick film on smooth PEI works as a release layer. The five-square pattern also shows whether mesh bed leveling holds across the bed (corners should match the centre); centre-only is quicker.</p>`
+  },
+  params: pf => [
+    {id: "pattern", label: "Pattern", type: "select", v: "five", options: [["five", "5 squares (mesh check)"], ["center", "Centre only"]]},
+    {id: "size", label: "Square size", unit: "mm", v: 30, step: 5},
+    {id: "speed", label: "Speed", unit: "mm/s", v: 20, step: 5},
+    {id: "temp", label: "Hotend", unit: "°C", v: pf.temp, step: 5}
+  ],
+  view: "top",
+  gen(P, pf, pr) {
+    const g = Builder(pf, pr, "First layer / Live-Z");
+    g.header(P.temp); g.c("M117 Adjust Live-Z now"); g.layer(0.2);
+    const cx = pr.bx / 2, cy = pr.by / 2, m = P.size / 2 + 22;
+    const pos = P.pattern === "center" ? [["Centre", cx, cy]] :
+      [["Centre", cx, cy], ["Front left", m, m], ["Front right", pr.bx - m, m], ["Back right", pr.bx - m, pr.by - m], ["Back left", m, pr.by - m]];
+    const bands = [];
+    pos.forEach(([name, x, y], i) => {
+      g.band = i; g.c(`; square ${i + 1}: ${name}`);
+      const s = P.size, w = pr.width, h = 0.2;
+      const o = g.perims(x, y, s, s, 2, P.speed, w, h);
+      g.fill(x - s / 2 + o, y - s / 2 + o, x + s / 2 - o, y + s / 2 - o, P.speed, w, h);
+      bands.push({n: i + 1, a: name, b: `X${f(x, 0)} Y${f(y, 0)}`});
+    });
+    g.footer();
+    return {g, bands, cols: ["#", "Square", "Position"]};
+  },
+  result: {
+    fields: pf => [{id: "livez", label: "Final Live-Z", unit: "mm", v: pf.livez ?? "", step: 0.005}],
+    compute(R) {
+      if (R.livez === "" || isNaN(R.livez)) return null;
+      return {kv: [["Live-Z", f(R.livez) + " mm", true]], note: "Already stored on the printer for the active sheet. Saved here as a reference for this filament.", apply: {livez: +R.livez}, label: `Live-Z ${f(R.livez)}`};
+    }
+  }
+},
+{
+  id: "temp", n: 3, title: "Temperature tower", tag: "nozzle °C",
+  short: "Finds the nozzle temperature where this filament balances layer strength, bridging, stringing and finish.",
+  explain: {
+    sets: `<p>The nozzle temperature for this filament (PrusaSlicer: <i>Filament → Temperature → Other layers</i>).</p>`,
+    why: `<p>Temperature sets the melt's viscosity, and viscosity changes how much actually leaves the nozzle (flow), how fast pressure builds (pressure advance) and how much it oozes (retraction). Fix it first or every later number shifts when you change it.</p>`,
+    read: `<ul><li><b>Sliced tower (recommended):</b> upload the Printables tower <b>3MF</b> once (for example <i>Temp_Tower_PETG_MK3S.3mf</i>). Calbench reads each block's height and temperature from it, so they always match the numbers moulded into the tower, then slices it with Prusa's profile for this printer plus everything you've tested. An STL works too, but then you enter the heights and temperatures yourself.</li><li><b>Quick tower:</b> two pillars per band joined by a bridge, about 20 minutes. Good for a re-check; it has no cooling slowdown, so hotter bands sag more than they would in a real part.</li><li>The table lists each block's temperature from the bottom up; Prusa's towers run <b>coolest at the bottom</b> and the numbers are moulded into each block. The base plate prints at the filament's own temperature. Compare overhangs, bridges, strings and surface. Then try to snap each block sideways; layers that split easily are too cold.</li><li>Pick the coolest block that still has strong layers and clean overhangs.</li></ul>`,
+    trade: `<p>Hotter gives stronger layer bonding, a glossier surface and more flow headroom for fast printing, at the cost of stringing, ooze and sagging overhangs. Cooler gives crisper detail but weaker parts and under-extrusion at speed. The temperature change uses <code>M104</code> (no wait), so the first layer or two of each block are a transition; judge the middle of each block. A wait (<code>M109</code>) would make the nozzle sit still on the part while heating and leave a blob at every block, which reads like a stringing defect. The sliced tower takes hours, but it prints exactly the way your real parts will: PrusaSlicer's cooling slowdowns, seams and speeds included.</p>`
+  },
+  params: pf => {
+    const m = MAT[pf.material] || MAT.PETG, sliced = P => P.mode === "sliced", quick = P => P.mode !== "sliced";
+    const own = P => sliced(P) && towerOf(P), manual = P => !own(P);
+    return [
+      {id: "mode", label: "Tower", type: "select", v: SLICER_OK() ? "sliced" : "quick", rerender: true,
+        options: [...(SLICER_OK() ? [["sliced", "Printables tower (sliced)"]] : []), ["quick", "Quick tower (generated)"]]},
+      {id: "model", label: "Model", type: "select", v: (MODELS.find(x => x.boundaries && x.boundaries.length) || MODELS[0] || {}).id || "", when: sliced, upload: true, rerender: true,
+        options: MODELS.length ? MODELS.map(x => [x.id, x.name + (x.boundaries && x.boundaries.length ? ` · ${x.boundaries.length} blocks` : "")]) : [["", "Upload the tower 3MF or STL first"]]},
+      {id: "blocks", type: "info", when: own, html: P => { const t = towerOf(P), b = t.boundaries;
+        return `<b>From the 3MF:</b> ${b.length} blocks, ${b[0].temp} → ${b[b.length - 1].temp} °C bottom to top, starting at Z ${b[0].z} mm then every ${f(b.length > 1 ? b[1].z - b[0].z : 0, 2)} mm. These match the numbers moulded into the tower, so they can't be changed here.`; }},
+      {id: "base", label: "Base height", unit: "mm", v: 1.05, step: 0.05, when: P => sliced(P) && manual(P), hint: "Z where the first block starts. Match the model's custom G-code."},
+      {id: "block", label: "Block height", unit: "mm", v: 10, step: 0.5, when: P => sliced(P) && manual(P)},
+      {id: "hi", label: "Bottom block", unit: "°C", v: m.lo, step: 5, when: manual, hint: "Match the numbers moulded into the model, if it has them."},
+      {id: "lo", label: "Top block", unit: "°C", v: m.hi, step: 5, when: manual},
+      {id: "step", label: "Step", unit: "°C", v: 5, step: 1, min: 1, when: manual},
+      {id: "bandH", label: "Band height", unit: "mm", v: 5, step: 1, min: 2, when: quick},
+      {id: "speed", label: "Speed", unit: "mm/s", v: pf.speed, step: 5, when: quick}
+    ];
+  },
+  view: "side",
+  sliced: P => P.mode === "sliced",
+  job: P => ({job: "temptower", model: P.model, base: P.base, block: P.block, temps: STEPS[2].temps(P)}),
+  temps(P) { const t = []; const s = Math.max(1, Math.abs(P.step)); if (P.hi >= P.lo) for (let x = P.hi; x >= P.lo - 1e-9; x -= s) t.push(x); else for (let x = P.hi; x <= P.lo + 1e-9; x += s) t.push(x); return t.slice(0, 14); },
+  gen(P, pf, pr) {
+    const temps = this.temps(P);
+    const g = Builder(pf, pr, "Temperature tower");
+    g.header(temps[0], [`; bands bottom->top: ${temps.join(", ")} C`]);
+    const h = pr.layer, w = pr.width, cx = pr.bx / 2, cy = pr.by / 2, sp = P.speed;
+    for (let L = 0; L < 2; L++) {
+      g.layer(0.2 + L * h); if (L === 1) g.fan(pf.fan);
+      g.fill(cx - 19, cy - 7, cx + 19, cy + 7, L ? sp : 20, w, h);
+    }
+    let z = 0.2 + h; const nl = Math.max(2, Math.round(P.bandH / h)); const bands = [];
+    temps.forEach((t, b) => {
+      g.band = b; g.c(`; ---- band ${b + 1}: ${t}C ----`); g.c(`M104 S${t}`); g.c(`M117 Temp ${t}`);
+      const z0 = z;
+      for (let L = 0; L < nl; L++) {
+        z += h; g.layer(z);
+        g.perims(cx - 12, cy, 10, 10, 3, sp, w, h);
+        g.perims(cx + 12, cy, 10, 10, 3, sp, w, h);
+        if (L === nl - 1 && b < temps.length - 1) {
+          g.c("; bridge"); g.fan(100);
+          const xa = cx - 7.6, xb = cx + 7.6, ar = Math.PI * (pr.nozzle / 2) ** 2 * 0.95; let i = 0;
+          for (let y = cy - 4.4; y <= cy + 4.4 + 1e-6; y += pr.nozzle, i++) {
+            const a = i % 2 ? xb : xa, bb = i % 2 ? xa : xb;
+            if (i === 0) g.travel(a, y); else g.ext(a, y, 15, pr.nozzle, h, ar);
+            g.ext(bb, y, 25, pr.nozzle, h, ar);
+          }
+          g.fan(pf.fan);
+        }
+      }
+      bands.push({n: b + 1, a: `${f(z0, 1)}–${f(z, 1)} mm`, b: `${t} °C`, val: t});
+    });
+    g.footer();
+    return {g, bands, cols: ["Band", "Height", "Temp"]};
+  },
+  result: {
+    fields: (pf, P, self) => {
+      const list = P.mode === "sliced" ? (lastGen && lastGen.sliced && lastGen.step === self ? lastGen.bandValues : []) : self.temps(P);
+      return [{id: "t", label: "Best block", type: "select", v: "", options: [["", list.length ? "Choose…" : "Slice the tower first"], ...list.map((t, i) => [t, `Block ${i + 1} · ${t} °C`])]}];
+    },
+    compute(R) {
+      if (!R.t) return null;
+      return {kv: [["Nozzle (other layers)", R.t + " °C", true], ["First layer", firstLayerTemp({material: cur.material, temp: +R.t}) + " °C"]], apply: {temp: +R.t}, label: `${R.t} °C`};
+    }
+  }
+},
+{
+  id: "flow", n: 4, title: "Flow", tag: "extrusion multiplier",
+  short: "Scales extrusion so a printed line comes out exactly as wide as the slicer thinks it is.",
+  explain: {
+    sets: `<p>The extrusion multiplier (PrusaSlicer: <i>Filament → Filament → Extrusion multiplier</i>). It corrects for this filament's real diameter and density versus nominal.</p>`,
+    why: `<p>Temperature is fixed now, so viscosity won't move it. It comes before pressure advance because PA tunes pressure for a given flow; tune PA on the wrong flow and it is off as soon as you correct flow.</p>`,
+    read: `<ul><li><b>Pass 1, wall thickness:</b> prints an open box with only the perimeters you choose. With calipers, measure each of the four walls at mid-height, away from corners and the seam. The expected thickness uses PrusaSlicer's perimeter-spacing model: <code>w + (n−1)·(w − h·(1 − π/4))</code>.</li><li><b>Pass 2, top surfaces (sliced):</b> run after saving pass 1. Prints solid squares, each at a slightly different flow (an <code>M221</code> per object). The notches on each square's front face say which one it is: 1 notch is the lowest flow. Pick the smoothest top: no gaps between lines, no ridges or rough patches.</li></ul>`,
+    trade: `<p>Calipers rest on the crests of the layer ridges, so readings run slightly thick and the result leans slightly under-extruded. That is the safer direction: a slightly low multiplier leaves tiny gaps in top surfaces, while a high one causes ridging, bulging corners and dimension creep. The other method, raising the multiplier until a solid top surface just closes, is more sensitive but subjective. Two perimeters average out wobble better than one. Different colours of the same brand often differ by 2–3%, so test each roll you care about.</p>`
+  },
+  params: pf => {
+    const tops = P => P.pass === "tops", walls = P => P.pass !== "tops";
+    return [
+      {id: "pass", label: "Pass", type: "select", v: "walls", rerender: true, sticky: true,
+        options: [["walls", "1 · Wall thickness"], ...(SLICER_OK() ? [["tops", "2 · Top surfaces (sliced)"]] : [])]},
+      {id: "n", label: "Perimeters", unit: "", v: 2, step: 1, min: 1, max: 4, when: walls},
+      {id: "size", label: "Box size", unit: "mm", v: 30, step: 5, when: walls},
+      {id: "height", label: "Height", unit: "mm", v: 10, step: 1, when: walls},
+      {id: "speed", label: "Speed", unit: "mm/s", v: 30, step: 5, when: walls},
+      {id: "temp", label: "Hotend", unit: "°C", v: pf.temp, step: 5, when: walls},
+      {id: "count", label: "Squares", unit: "", v: 5, step: 2, min: 3, max: 9, when: tops},
+      {id: "pct", label: "Step between squares", unit: "%", v: 2, step: 0.5, min: 0.5, when: tops}
+    ];
+  },
+  view: "side",
+  sliced: P => P.pass === "tops",
+  sliceView: "top",
+  job: P => ({job: "flowtops", count: P.count, step: P.pct}),
+  expected(P, pr) { const w = pr.width, h = pr.layer; return w + (P.n - 1) * (w - h * (1 - Math.PI / 4)); },
+  gen(P, pf, pr) {
+    const g = Builder(pf, pr, "Flow (extrusion multiplier)");
+    g.header(P.temp, [`; expected wall ${f(this.expected(P, pr))} mm`]);
+    const h = pr.layer, cx = pr.bx / 2, cy = pr.by / 2, nl = Math.round((P.height - 0.2) / h) + 1;
+    for (let L = 0; L < nl; L++) {
+      g.layer(0.2 + L * h); if (L === 1) g.fan(pf.fan);
+      g.perims(cx, cy, P.size, P.size, P.n, L ? P.speed : 20, pr.width, h);
+    }
+    g.footer();
+    return {g, bands: [{n: "—", a: "Expected wall", b: f(this.expected(P, pr)) + " mm"}, {n: "—", a: "Current multiplier", b: f(pf.em)}], cols: ["", "", ""]};
+  },
+  result: {
+    fields: (pf, P, self) => {
+      if (P.pass !== "tops") return [1, 2, 3, 4].map(i => ({id: "w" + i, label: `Wall ${i}`, unit: "mm", v: "", step: 0.01}));
+      const list = lastGen && lastGen.sliced && lastGen.step === self ? lastGen.bandValues : [];
+      return [{id: "sq", label: "Best top surface", type: "select", v: "", options: [["", list.length ? "Choose…" : "Slice the squares first"], ...list.map((p, i) => [p, `${i + 1} notch${i ? "es" : ""} · ${p}%`])]}];
+    },
+    compute(R, P, pf, self) {
+      if (P.pass === "tops") {
+        if (!R.sq) return null;
+        const em = pf.em * R.sq / 100;
+        return {kv: [["Chosen square", R.sq + " %"], ["Current multiplier", f(pf.em)], ["New extrusion multiplier", f(em), true]],
+          note: +R.sq === 100 ? "The middle square won: pass 1 was already right." : "", apply: {em: +f(em)}, label: `EM ${f(em)} (tops)`};
+      }
+      const ws = [R.w1, R.w2, R.w3, R.w4].filter(x => x !== "" && x > 0);
+      if (!ws.length) return null;
+      const avg = ws.reduce((a, b) => a + b, 0) / ws.length, exp = self.expected(P, PR);
+      const em = pf.em * exp / avg, d = (em / pf.em - 1) * 100;
+      return {kv: [["Average measured", f(avg) + " mm"], ["Expected", f(exp) + " mm"], ["Change", (d > 0 ? "+" : "") + f(d, 1) + " %"], ["New extrusion multiplier", f(em), true]],
+        note: ws.length < 4 ? `Averaging ${ws.length} wall${ws.length > 1 ? "s" : ""}; four is better.` : "", apply: {em: +f(em)}, label: `EM ${f(em)}`};
+    }
+  }
+},
+{
+  id: "pa", n: 5, title: "Pressure advance", tag: "linear advance K",
+  short: "Compensates for pressure lag in the hotend so line width stays constant when speed changes.",
+  explain: {
+    sets: `<p>The Linear Advance factor, <code>M900 K</code>. When the head accelerates, the firmware pushes a little extra filament; when it slows, it eases off. Without it, corners bulge and lines start thin.</p>`,
+    why: `<p>The pressure inside the nozzle depends on temperature and flow, which are now fixed. It comes before retraction because good PA leaves less pressure in the nozzle at the end of a move, which often means you need less retraction.</p>`,
+    read: `<ul><li>Each line runs slow → fast → slow, each at a higher K. Line 1 is closest to the front.</li><li>A small tick at the right end marks lines 1, 6, 11…</li><li><b>K too low:</b> the fast section starts thin and ends with a blob.</li><li><b>K too high:</b> the fast section starts with a bulge and ends with a gap.</li><li>Pick the line where width stays most even across both transitions. Look with a light raking across the bed.</li></ul>`,
+    trade: `<p>Prusa firmware 3.9 and later use <b>LA 1.5</b> (K roughly 0–0.12). Older firmware uses LA 1.0 (roughly 0–100); switch it in printer settings and the ranges follow. Higher K sharpens corners but adds extruder work, and too much causes gaps and clicking. Flexibles usually run K = 0. PrusaSlicer's stock filament profiles already contain an <code>M900 K…</code> line in the filament start G-code; replace it with yours, or it overrides you.</p>`
+  },
+  params: pf => {
+    const la15 = PR.la === "1.5";
+    return [
+      {id: "k0", label: "K start", unit: "", v: 0, step: la15 ? 0.005 : 5},
+      {id: "k1", label: "K end", unit: "", v: la15 ? 0.12 : 80, step: la15 ? 0.005 : 5},
+      {id: "ks", label: "K step", unit: "", v: la15 ? 0.01 : 5, step: la15 ? 0.005 : 1},
+      {id: "slow", label: "Slow speed", unit: "mm/s", v: 20, step: 5},
+      {id: "fast", label: "Fast speed", unit: "mm/s", v: 80, step: 5},
+      {id: "temp", label: "Hotend", unit: "°C", v: pf.temp, step: 5}
+    ];
+  },
+  view: "top",
+  ks(P) { const out = []; const s = Math.abs(P.ks) || 0.01; for (let k = P.k0; k <= P.k1 + s * 1e-6 && out.length < 36; k += s) out.push(+k.toFixed(4)); return out; },
+  gen(P, pf, pr) {
+    const ks = this.ks(P);
+    const g = Builder(pf, pr, "Pressure advance (K) pattern");
+    g.header(P.temp, [`; K values front->back: ${ks.join(", ")}`]);
+    const cx = pr.bx / 2, cy = pr.by / 2, sp = 5, w = pr.width, h = 0.2;
+    const x0 = cx - 40, x1 = cx + 40, y0 = cy - (ks.length - 1) * sp / 2, yN = y0 + (ks.length - 1) * sp;
+    g.layer(0.2); g.band = -1;
+    g.travel(x0 - 6, y0 - 6); g.ext(x1 + 12, y0 - 6, 20, w, h); g.ext(x1 + 12, yN + 6, 20, w, h); g.ext(x0 - 6, yN + 6, 20, w, h); g.ext(x0 - 6, y0 - 6, 20, w, h);
+    const bands = [];
+    ks.forEach((k, i) => {
+      const y = y0 + i * sp; g.band = i;
+      g.c(`M900 K${k}`); g.travel(x0, y);
+      g.ext(x0 + 20, y, P.slow, w, h); g.ext(x0 + 60, y, P.fast, w, h); g.ext(x1, y, P.slow, w, h);
+      if (i % 5 === 0) { g.travel(x1 + 3, y); g.ext(x1 + 8, y, P.slow, w, h); }
+      bands.push({n: i + 1, a: i % 5 === 0 ? "tick" : "", b: String(k), val: k});
+    });
+    g.c(`M900 K${f(pf.k, 4)} ; restore`);
+    g.footer();
+    return {g, bands, cols: ["Line", "Mark", "K"]};
+  },
+  result: {
+    fields: (pf, P, self) => [{id: "line", label: "Best line", type: "select", v: "", options: [["", "Choose…"], ...self.ks(P).map((k, i) => [i + 1, `Line ${i + 1} · K ${k}`])]}],
+    compute(R, P, pf, self) {
+      if (!R.line) return null;
+      const k = self.ks(P)[R.line - 1];
+      return {kv: [["Linear Advance K", String(k), true]], code: `M900 K${k}`, note: "Put this line in PrusaSlicer → Filament → Custom G-code → Start G-code, replacing any existing M900.", apply: {k}, label: `K ${k}`};
+    }
+  }
+},
+{
+  id: "retract", n: 6, title: "Retraction", tag: "distance & speed",
+  short: "How far and how fast filament is pulled back on travel moves so the nozzle doesn't drool strings.",
+  explain: {
+    sets: `<p>Retraction length and speed. In PrusaSlicer these live in <i>Printer → Extruder 1</i>, and can be overridden per filament in <i>Filament → Filament Overrides</i> (the better place, since they differ by material).</p>`,
+    why: `<p>Stringing depends on the melt pressure left in the nozzle, which temperature, flow and pressure advance all change. Tune it last of the quality settings so you aren't chasing a moving target.</p>`,
+    read: `<ul><li>Two pillars 40 mm apart. Every layer travels across the gap twice.</li><li>Each band uses a different retraction distance (or speed, if you switch the mode). Band 1 is the bottom.</li><li>Find the <b>lowest</b> band where the gap is clean or only has wisps that brush off. Use that value.</li><li>Do distance first, then a speed run at the chosen distance.</li></ul>`,
+    trade: `<p>More retraction means fewer strings, but each one pulls molten plastic up into the cooler part of the heat break. Too much invites heat-creep jams (PETG is the usual victim), ground filament, and gaps or blobs at seams. A direct-drive MK3S rarely needs more than about 2 mm. Too slow a retraction lets the nozzle ooze while it retracts; too fast can strip the filament. Z-hop stops the nozzle dragging across tops but lengthens every travel and can add strings.</p>`
+  },
+  params: pf => [
+    {id: "mode", label: "Vary", type: "select", v: "dist", options: [["dist", "Distance"], ["speed", "Speed"]]},
+    {id: "a", label: "Start", unit: "", v: 0.4, step: 0.1},
+    {id: "b", label: "End", unit: "", v: 2.0, step: 0.1},
+    {id: "s", label: "Step", unit: "", v: 0.2, step: 0.05},
+    {id: "bandH", label: "Band height", unit: "mm", v: 4, step: 1, min: 2},
+    {id: "temp", label: "Hotend", unit: "°C", v: pf.temp, step: 5}
+  ],
+  modeDefaults: {dist: {a: 0.4, b: 2.0, s: 0.2}, speed: {a: 20, b: 60, s: 5}},
+  view: "side",
+  vals(P) { const out = []; const s = Math.abs(P.s) || 0.1; for (let v = P.a; v <= P.b + s * 1e-6 && out.length < 16; v += s) out.push(+v.toFixed(3)); return out; },
+  gen(P, pf, pr) {
+    const vals = this.vals(P), dist = P.mode === "dist";
+    const g = Builder(pf, pr, `Retraction tower (${dist ? "distance" : "speed"})`);
+    g.header(P.temp, [`; ${dist ? "distance mm" : "speed mm/s"} bottom->top: ${vals.join(", ")}`]);
+    const h = pr.layer, w = pr.width, cx = pr.bx / 2, cy = pr.by / 2, sp = pf.speed;
+    for (let L = 0; L < 2; L++) {
+      g.layer(0.2 + L * h); if (L === 1) g.fan(pf.fan);
+      [cx - 20, cx + 20].forEach(x => g.fill(x - 4.5, cy - 4.5, x + 4.5, cy + 4.5, L ? sp : 20, w, h));
+    }
+    let z = 0.2 + h; const nl = Math.max(2, Math.round(P.bandH / h)); const bands = [];
+    vals.forEach((v, b) => {
+      g.band = b; if (dist) g.rd = v; else g.rs = v;
+      g.c(`; ---- band ${b + 1}: retract ${dist ? v + " mm" : v + " mm/s"} ----`); g.c(`M117 Retract ${v}`);
+      const z0 = z;
+      for (let L = 0; L < nl; L++) {
+        z += h; g.layer(z);
+        g.perims(cx - 20, cy, 7, 7, 2, sp, w, h);
+        g.perims(cx + 20, cy, 7, 7, 2, sp, w, h);
+      }
+      bands.push({n: b + 1, a: `${f(z0, 1)}–${f(z, 1)} mm`, b: dist ? `${v} mm` : `${v} mm/s`, val: v});
+    });
+    g.footer();
+    return {g, bands, cols: ["Band", "Height", dist ? "Distance" : "Speed"]};
+  },
+  result: {
+    fields: (pf, P, self) => [{id: "band", label: "Lowest clean band", type: "select", v: "", options: [["", "Choose…"], ...self.vals(P).map((v, i) => [i + 1, `Band ${i + 1} · ${v}${P.mode === "dist" ? " mm" : " mm/s"}`])]}],
+    compute(R, P, pf, self) {
+      if (!R.band) return null;
+      const v = self.vals(P)[R.band - 1], dist = P.mode === "dist";
+      return {kv: [[dist ? "Retraction length" : "Retraction speed", v + (dist ? " mm" : " mm/s"), true], [dist ? "Speed used" : "Length used", dist ? pf.rspeed + " mm/s" : pf.retract + " mm"]],
+        note: dist ? "Next: switch Vary to Speed and run it again at this length." : "", apply: dist ? {retract: v} : {rspeed: v}, label: dist ? `${v} mm` : `${v} mm/s`, partial: dist};
+    }
+  }
+},
+{
+  id: "mvs", n: 7, title: "Max volumetric speed", tag: "mm³/s ceiling",
+  short: "The most plastic per second the hotend can melt reliably for this filament at this temperature.",
+  explain: {
+    sets: `<p>PrusaSlicer's <i>Filament → Advanced → Max volumetric speed</i>. The slicer slows any feature that would exceed it, so you can set fast print speeds without outrunning the hotend.</p>`,
+    why: `<p>It's a limit, not a quality setting, and it depends on the temperature you chose. Doing it last means the number reflects your final settings.</p>`,
+    read: `<ul><li>A single-wall square whose flow rises with height (speed = flow ÷ line cross-section).</li><li><b>Put the printer in Normal mode</b> (Settings → Mode). Silent mode caps XY at 100 mm/s and the top of the test would lie.</li><li>Find the height where walls first turn thin, gappy or matte, or the extruder starts clicking. Measure that height from the bed with calipers.</li><li>Use about 85% of the failure flow as your slicer limit.</li></ul>`,
+    trade: `<p>Hotter raises the ceiling but costs you the stringing and bridging you just tuned. The stock MK3S hotend typically manages around 11–15 mm³/s with PLA and 8–10 with PETG. The 85% margin covers roll-to-roll variation and long continuous moves where the heater falls behind; you can push closer to 100% if you only print short features.</p>`
+  },
+  params: pf => [
+    {id: "f0", label: "Flow at bottom", unit: "mm³/s", v: Math.max(1, Math.round(pf.mvs * 0.5)), step: 1},
+    {id: "f1", label: "Flow at top", unit: "mm³/s", v: Math.round(pf.mvs * 2.2), step: 1},
+    {id: "height", label: "Height", unit: "mm", v: 30, step: 5},
+    {id: "w", label: "Line width", unit: "mm", v: 0.5, step: 0.05},
+    {id: "h", label: "Layer height", unit: "mm", v: 0.3, step: 0.05},
+    {id: "temp", label: "Hotend", unit: "°C", v: pf.temp, step: 5}
+  ],
+  view: "side",
+  flowAt(P, z) { return P.f0 + (P.f1 - P.f0) * Math.max(0, z - 0.2) / Math.max(0.1, P.height - 0.2); },
+  gen(P, pf, pr) {
+    const g = Builder(pf, pr, "Max volumetric speed");
+    g.header(P.temp, [`; flow ${P.f0} -> ${P.f1} mm3/s over ${P.height} mm`]);
+    const cx = pr.bx / 2, cy = pr.by / 2, S = 50, area = g.area(P.w, P.h);
+    g.layer(0.2); g.perims(cx, cy, S, S, 3, 20, pr.width, 0.2);
+    g.fan(pf.fan);
+    const bands = []; let nextBand = 0.2;
+    for (let z = 0.2 + P.h, i = 1; z <= P.height + 1e-6; z += P.h, i++) {
+      const fl = this.flowAt(P, z), v = fl / area; g.band = i;
+      g.layer(z); g.c(`; flow ${f(fl, 2)} mm3/s, ${f(v, 1)} mm/s`);
+      if (z >= nextBand) { g.c(`M117 ${f(fl, 1)} mm3/s`); bands.push({n: f(z, 1), a: f(fl, 1), b: f(v, 0), warn: v > 200 ? "over 200" : v > 100 ? "needs Normal mode" : ""}); nextBand += 2; }
+      const o = pr.width / 2, x0 = cx - S / 2 + o, x1 = cx + S / 2 - o, y0 = cy - S / 2 + o, y1 = cy + S / 2 - o;
+      g.travel(x0, y0); g.ext(x1, y0, v, P.w, P.h); g.ext(x1, y1, v, P.w, P.h); g.ext(x0, y1, v, P.w, P.h); g.ext(x0, y0, v, P.w, P.h);
+    }
+    g.footer();
+    return {g, bands, cols: ["Z mm", "mm³/s", "mm/s"]};
+  },
+  result: {
+    fields: () => [{id: "z", label: "Failure height", unit: "mm", v: "", step: 0.5}],
+    compute(R, P, pf, self) {
+      if (R.z === "" || !(R.z > 0)) return null;
+      const fl = self.flowAt(P, R.z), rec = Math.floor(fl * 0.85 * 2) / 2;
+      return {kv: [["Flow at failure", f(fl, 1) + " mm³/s"], ["Recommended limit (85%)", rec + " mm³/s", true]], apply: {mvs: rec}, label: `${rec} mm³/s`};
+    }
+  }
+},
+{
+  id: "bridges", n: 8, title: "Overhangs & bridges", tag: "fan, bridge speed & flow",
+  short: "How hard to cool overhangs and bridges, then how fast and how much to extrude across a bridge.",
+  doneKeys: ["bridges", "bridges_b"], doneKey: P => P.pass === "fan" ? "bridges" : "bridges_b",
+  explain: {
+    sets: `<p><b>Pass 1</b> sets the <b>overhang fan</b> (<i>Filament → Cooling → Dynamic fan speeds</i>) and the <b>bridge fan</b> (<i>Filament → Cooling → Bridges fan speed</i>) together, as one number. Both are filament settings, so they go into the filament profile. The overhang fan shades from your value on the steepest overhangs back to the normal fan on gentle ones.</p><p><b>Pass 2</b> sets <b>bridge speed</b> (<i>Print Settings → Speed → Bridges</i>) and <b>bridge flow ratio</b> (<i>Print Settings → Advanced → Bridge flow ratio</i>). These are print settings, so they're exported as a print profile and go on the tile and every later test.</p>`,
+    why: `<p>An overhang's quality depends on temperature (step 3), flow (step 4) and not running past the hotend's limit (step 7). Once those are right, cooling is the main lever left. More perimeters don't help: the outer line still hangs out past the one below it (at 70° and 0.2 mm layers, about 0.55 mm per layer), so only cooling it faster does.</p><p>Fan comes first because bridge speed and flow only mean something with the fan that will cool them. Both come before the tile so the tile shows the result.</p>`,
+    read: `<ul><li><b>Pass 1, fan tower:</b> one block per fan setting, each with a 60° overhang (left), a 70° overhang (right) and a 24 mm bridge across the top. Notches on the front of the left pillar count the blocks from the bottom. The bottom block is your normal fan, the reference.</li><li>Calbench slices the tower once with full fan on overhangs and bridges, then scales each block's fan commands to its value. Only overhang and bridge lines change; walls and infill keep the normal fan, so the blocks differ only in what you're testing.</li><li>Look at the underside of each wedge with light from the side: curled-up edges, droop and a rough, stepped surface mean too little fan. Pick the <b>lowest</b> block where the 60° side is clean and the 70° side is acceptable. Then snap the top of the tower: if the high-fan blocks split along layers, back off.</li><li><b>Pass 2, bridge swatches:</b> two pillars joined by a 25 mm bridge, one per value; notches on the left pillar count from 1. Run <b>speed</b> first at Prusa's flow, then <b>flow</b> at the winning speed.</li><li>Look underneath: <b>sagging, loose strands</b> mean too much flow or too slow; <b>broken or gappy strands</b> mean too little flow or too fast. Pick the flattest underside whose strands are all intact.</li></ul>`,
+    trade: `<p>More fan gives cleaner overhangs and bridges but weaker layer bonding, and PETG is the material where that bites most: its strength comes from layers fusing hot. That's why the overhang fan only rises on overhangs, and why you want the lowest block that's clean rather than the cleanest. ASA wants very little fan (warping and cracking), and in an enclosure extra fan also cools the chamber. PLA already runs at 100 %, so for PLA pass 1 has nothing to test.</p><p>Tying overhang and bridge fan together keeps pass 1 to one print. If you later want them apart, edit either in the filament drawer. A lower bridge flow ratio makes thinner, tauter strands that sag less, but too low and they snap; faster bridges sag less but tear more easily.</p>`
+  },
+  params: pf => {
+    const fan = P => P.pass === "fan", br = P => P.pass !== "fan", norm = normalFan(pf), b0 = pf.bridge || {}, def = (SLICER && SLICER.bridge) || {speed: 25, flow: 0.95};
+    return [
+      {id: "pass", label: "Pass", type: "select", v: "fan", rerender: true, sticky: true, options: [["fan", "1 · Overhang & bridge fan"], ["bridge", "2 · Bridge speed & flow"]]},
+      {id: "plaNote", type: "info", when: P => fan(P) && norm >= 100, html: () => `<p class="hint" style="margin:0">${esc(pf.material)} already runs the fan at 100 %, so there's nothing for this pass to test. Go to pass 2.</p>`},
+      {id: "f0", label: "Bottom block", unit: "%", v: norm, step: 5, min: norm, max: 100, when: fan, hint: `Your normal fan (${norm} %): the reference block. Can't go lower.`},
+      {id: "f1", label: "Top block", unit: "%", v: 100, step: 5, max: 100, when: fan},
+      {id: "fn", label: "Blocks", unit: "", v: 5, step: 1, min: 2, max: 6, when: fan},
+      {id: "mode", label: "Vary", type: "select", v: "speed", when: br, options: [["speed", "Speed"], ["flow", "Flow ratio"]]},
+      {id: "from", label: "From", unit: "", v: 15, when: br, hint: "Lowest value, on the 1-notch swatch."},
+      {id: "to", label: "To", unit: "", v: 35, when: br},
+      {id: "count", label: "Swatches", unit: "", v: 5, step: 1, min: 2, max: 6, when: br},
+      {id: "flow", label: "Flow ratio (fixed)", unit: "", v: b0.flow || def.flow, step: 0.05, when: P => br(P) && P.mode !== "flow", hint: `Prusa's: ${def.flow}`},
+      {id: "speed", label: "Speed (fixed)", unit: "mm/s", v: b0.speed || def.speed, step: 5, when: P => br(P) && P.mode === "flow", hint: `Prusa's: ${def.speed} mm/s`}
+    ];
+  },
+  modeDefaults: {speed: {from: 15, to: 35}, flow: {from: 0.8, to: 1.0}},
+  view: "side", sliced: () => true, sliceView: P => P.pass === "fan" ? "side" : "top",
+  zBands: P => P.pass === "fan", objectBands: P => P.pass !== "fan",
+  fmt: (P, v) => P.pass === "fan" ? `${v} %` : P.mode === "flow" ? `flow ${v}` : `${v} mm/s`,
+  cols: P => P.pass === "fan" ? ["Block", "Height", "Fan"] : ["#", "Marking", P.mode === "flow" ? "Flow ratio" : "Speed"],
+  sliceMsg: P => P.pass === "fan" ? "Building the tower, slicing, then setting each block's fan (about 30 s)." : "Building the swatches, then slicing.",
+  job: P => P.pass === "fan"
+    ? {job: "fantower", list: [...new Set(spread({from: P.f0, to: P.f1, count: P.fn}).map(Math.round))]}
+    : {job: "bridges", mode: P.mode, list: spread(P), flow: P.flow, speed: P.speed},
+  preset: P => P.pass === "fan" ? null : "bridge",
+  result: {
+    fields: (pf, P, self) => {
+      const list = lastGen && lastGen.sliced && lastGen.step === self ? lastGen.bandValues : [];
+      if (P.pass === "fan") return [{id: "best", label: "Lowest clean block", type: "select", v: "", options: [["", list.length ? "Choose…" : "Slice the tower first"], ...list.map((v, i) => [v, `Block ${i + 1} · ${v} %${i === 0 ? " (normal fan)" : ""}`])]}];
+      return [{id: "best", label: "Best bridge", type: "select", v: "", options: [["", list.length ? "Choose…" : "Slice the swatches first"], ...list.map((v, i) => [v, `${i + 1} notch${i ? "es" : ""} · ${self.fmt(P, v)}`])]}];
+    },
+    compute(R, P, E) {
+      if (!R.best) return null;
+      const v = +R.best;
+      if (P.pass === "fan") {
+        const norm = normalFan(E);
+        return {kv: [["Overhang fan", v + " %", true], ["Bridge fan", v + " %", true]], apply: {ofan: v, bfan: v}, label: `fan ${v} %`,
+          note: v <= norm ? "The normal fan already does the job: overhangs and bridges stay at your normal fan. Next: pass 2." : "Next: pass 2, bridge speed and flow. It prints with this fan."};
+      }
+      const b = P.mode === "flow" ? {speed: P.speed, flow: v} : {speed: v, flow: P.flow};
+      return {kv: [["Bridge speed", b.speed + " mm/s", P.mode !== "flow"], ["Bridge flow ratio", String(b.flow), P.mode === "flow"]], apply: {bridge: b}, label: `${b.speed} mm/s, flow ${b.flow}`,
+        note: P.mode !== "flow" ? "Optional next: switch Vary to Flow ratio and compare at this speed." : ""};
+    }
+  }
+},
+{
+  id: "finish", n: 9, optional: true, title: "Cosmetic finishes", tag: "optional · ironing & fuzzy skin",
+  short: "Optional. Ironing (flat, smooth tops) and fuzzy skin (textured walls). Skip this step if you don't use them; nothing else depends on it.",
+  doneKeys: ["ironing", "fuzzy"], doneKey: P => P.kind,
+  explain: {
+    sets: `<p><b>Ironing:</b> flow, speed and line spacing (<i>Print Settings → Infill → Ironing</i>): a second, nearly dry pass over top surfaces that melts the ridges flat. <b>Fuzzy skin:</b> thickness and point distance (<i>Print Settings → Layers and perimeters → Fuzzy skin</i>): the outer wall jitters in and out for a matte, grippy texture that hides layer lines.</p><p>Both are <b>print</b> settings, so each is exported as its own print profile. Most people switch them on per object (right-click the object → <i>Add settings</i>) rather than for every print.</p>`,
+    why: `<p>Ironing flow is a percentage of a normal layer's flow, so it only means something once the extrusion multiplier (step 4) is settled; fuzzy skin only needs clean walls. Neither affects anything else, which is why they're optional. They sit just before the tile so you can try your results on it, with the tile as the last print.</p>`,
+    read: `<ul><li>Square swatches, one per value. The notches on the front face count from <b>1</b> (lowest value), left to right.</li><li><b>Ironing:</b> look across each top with a low light. <b>Too little:</b> the original top lines and small gaps still show. <b>Too much:</b> ridges, smears, a raised lip along the edges, or specks dragged by the nozzle. Run flow first; if two are close, run speed at the winning flow.</li><li><b>Fuzzy skin:</b> <b>thickness</b> is how far the wall moves (texture depth), <b>point distance</b> how often it changes direction (small = fine sandpaper, large = hammered). This one is taste. Run thickness first, then point distance.</li></ul>`,
+    trade: `<p>Ironing roughly doubles the time on each top surface (about 7 minutes on a 20 mm square) and adds no strength. PETG sticks to the nozzle, so it usually ends up satin rather than glassy; keep flow low and speed slow.</p><p>Fuzzy skin moves the outer surface by up to ± the thickness, so holes, slots and press fits come out wrong on fuzzy walls. It turns every wall into thousands of tiny moves: bigger files, slower prints, and on PETG very thick settings can get stringy.</p>`
+  },
+  params: pf => {
+    const ir = pf.ironing || {}, fz = pf.fuzzy || {}, iron = P => P.kind !== "fuzzy", fuzz = P => P.kind === "fuzzy";
+    return [
+      {id: "kind", label: "Finish", type: "select", v: "ironing", sticky: true, options: [["ironing", "Ironing"], ["fuzzy", "Fuzzy skin"]],
+        onChange: P => Object.assign(P, FINISH_RANGES[P.kind === "fuzzy" ? P.fmode : P.imode])},
+      {id: "imode", label: "Vary", type: "select", v: "flow", when: iron, options: [["flow", "Flow"], ["speed", "Speed"]], onChange: P => Object.assign(P, FINISH_RANGES[P.imode])},
+      {id: "fmode", label: "Vary", type: "select", v: "thickness", when: fuzz, options: [["thickness", "Thickness"], ["dist", "Point distance"]], onChange: P => Object.assign(P, FINISH_RANGES[P.fmode])},
+      {id: "from", label: "From", unit: "", v: 8, step: 0.05, hint: "Lowest value, on the 1-notch square."},
+      {id: "to", label: "To", unit: "", v: 20, step: 0.05},
+      {id: "count", label: "Squares", unit: "", v: 5, step: 1, min: 2, max: 6},
+      {id: "iflow", label: "Flow (fixed)", unit: "%", v: ir.flow || 15, step: 1, when: P => iron(P) && P.imode === "speed"},
+      {id: "ispeed", label: "Speed (fixed)", unit: "mm/s", v: ir.speed || 15, step: 1, when: P => iron(P) && P.imode !== "speed"},
+      {id: "spacing", label: "Line spacing", unit: "mm", v: ir.spacing || 0.1, step: 0.01, when: iron},
+      {id: "fthick", label: "Thickness (fixed)", unit: "mm", v: fz.thickness || 0.3, step: 0.05, when: P => fuzz(P) && P.fmode === "dist"},
+      {id: "fdist", label: "Point distance (fixed)", unit: "mm", v: fz.dist || 0.8, step: 0.1, when: P => fuzz(P) && P.fmode !== "dist"}
+    ];
+  },
+  view: "top", sliced: () => true, sliceView: "top", objectBands: true,
+  fmt: (P, v) => P.kind === "fuzzy" ? `${v} mm` : P.imode === "speed" ? `${v} mm/s` : `${v} %`,
+  cols: P => ["#", "Marking", P.kind === "fuzzy" ? (P.fmode === "dist" ? "Point dist." : "Thickness") : (P.imode === "speed" ? "Speed" : "Flow")],
+  job: P => P.kind === "fuzzy"
+    ? {job: "swatches", kind: "fuzzy", mode: P.fmode, list: spread(P), thickness: P.fthick, dist: P.fdist}
+    : {job: "swatches", kind: "ironing", mode: P.imode, list: spread(P), flow: P.iflow, speed: P.ispeed, spacing: P.spacing},
+  preset: P => P.kind,
+  result: {
+    fields: (pf, P, self) => {
+      const list = lastGen && lastGen.sliced && lastGen.step === self ? lastGen.bandValues : [];
+      return [{id: "best", label: P.kind === "fuzzy" ? "Favourite texture" : "Best surface", type: "select", v: "", options: [["", list.length ? "Choose…" : "Slice the squares first"], ...list.map((v, i) => [v, `${i + 1} notch${i ? "es" : ""} · ${self.fmt(P, v)}`])]}];
+    },
+    compute(R, P) {
+      if (!R.best) return null;
+      const v = +R.best;
+      if (P.kind === "fuzzy") {
+        const fz = {thickness: P.fmode === "dist" ? P.fthick : v, dist: P.fmode === "dist" ? v : P.fdist};
+        return {kv: [["Thickness", fz.thickness + " mm", P.fmode !== "dist"], ["Point distance", fz.dist + " mm", P.fmode === "dist"]],
+          note: P.fmode !== "dist" ? "Optional next: switch Vary to Point distance and compare grains at this thickness." : "", apply: {fuzzy: fz}, label: `${fz.thickness} mm / ${fz.dist} mm`};
+      }
+      const ir = {flow: P.imode === "speed" ? P.iflow : v, speed: P.imode === "speed" ? v : P.ispeed, spacing: P.spacing};
+      return {kv: [["Ironing flow", ir.flow + " %", P.imode !== "speed"], ["Ironing speed", ir.speed + " mm/s", P.imode === "speed"], ["Line spacing", ir.spacing + " mm"]],
+        note: P.imode !== "speed" ? "Optional next: switch Vary to Speed and compare speeds at this flow." : "", apply: {ironing: ir}, label: `${ir.flow}% @ ${ir.speed} mm/s`};
+    }
+  }
+},
+{
+  id: "validate", n: 10, title: "Validation print", tag: "benchmark tile",
+  short: "Prints a labelled benchmark tile with everything you've tested, as the last check before exporting the profile.",
+  explain: {
+    sets: `<p>Nothing new. This prints with exactly the values the export on step 11 will contain, so what you see here is what PrusaSlicer will give you.</p>`,
+    why: `<p>Each earlier test isolates one setting. This one prints them together, on a part with overhangs, a bridge, text, separate islands and a fit test, to catch anything the individual tests couldn't.</p>`,
+    read: `<ul><li><b>Overhangs:</b> three side faces are undercut at 45°, 60° and 70°, printed with your step 8 fan. Note how far down the scale the underside stays clean. 70° is meant to struggle.</li><li><b>Bridge:</b> the 11 mm tunnel's ceiling should be flat with no hanging strands.</li><li><b>Stringing:</b> the three pegs and the raised letters.</li><li><b>Fit:</b> the pegs should drop into another tile's sockets with light pressure. Tight or loose fit points at flow or dimensional error.</li><li><b>Optional finishes:</b> tick <i>Iron the top</i> and <i>Fuzzy skin on one face</i> to try your step 9 results on the tile. Fuzzy skin goes on the one plain face (no undercut, no tunnel opening). It stands about its thickness proud, so in a honeycomb put that face on the outside edge.</li><li><b>Magnets:</b> two 6 × 3 mm pockets underneath. Glue every magnet with the same pole facing out so stacked tiles attract instead of repel.</li></ul>`,
+    trade: `<p>A benchmark is only as useful as it is consistent: same model, same orientation, every filament. That's why the tile is fixed and generated here rather than picked per filament. Any uploaded STL can also be sliced with the same values, if you'd rather test with a real part.</p>`
+  },
+  params: pf => [
+    {id: "what", label: "Print", type: "select", v: "tile", rerender: true, upload: true,
+      options: [["tile", "Benchmark hex tile"], ...MODELS.map(x => [x.id, x.name])]},
+    {id: "modifier", label: "Modifier (on the tile)", type: "text", v: pf.modifier || "", when: P => P.what === "tile", hint: "Gets its own line; the text panel grows slightly when there are four lines."},
+    {id: "colour", label: "Colour (on the tile)", type: "text", v: pf.colour || "", when: P => P.what === "tile"},
+    {id: "compact", label: "Compact text for a short name", type: "check", v: false, when: P => P.what === "tile",
+      hint: "Off: brand and type always get a line each, so every tile has the same layout. On: a name of 10 characters or less (e.g. eSUN PLA) stays on one line, and the other lines print larger."},
+    {id: "iron", label: "Iron the top", type: "check", v: false, when: P => P.what === "tile", disabled: !pf.ironing,
+      hint: pf.ironing ? `Uses your ironing result: ${pf.ironing.flow} % at ${pf.ironing.speed} mm/s. Adds about half an hour.` : "Save an ironing result on step 9 to use this."},
+    {id: "fuzz", label: "Fuzzy skin on one face", type: "check", v: false, when: P => P.what === "tile", disabled: !pf.fuzzy,
+      hint: pf.fuzzy ? `Uses your fuzzy skin result (${pf.fuzzy.thickness} mm, ${pf.fuzzy.dist} mm points) on the one plain face.` : "Save a fuzzy skin result on step 9 to use this."}
+  ],
+  view: "top",
+  sliced: () => true,
+  sliceView: "top",
+  job: (P, e) => P.what === "tile" ? {job: "tile", name: tileName(cur), modifier: P.modifier, colour: P.colour, compact: P.compact, date: new Date().toISOString().slice(0, 10),
+    ironing: P.iron && e.ironing ? e.ironing : undefined, fuzzy: P.fuzz && e.fuzzy ? e.fuzzy : undefined} : {job: "model", model: P.what},
+  result: {
+    fields: () => [
+      {id: "fit", label: "Peg fit", type: "select", v: "", options: [["", "Choose…"], ["snug", "Snug"], ["tight", "Too tight"], ["loose", "Loose"], ["single", "Only one tile so far"]]},
+      {id: "ovh", label: "Clean overhangs", type: "select", v: "", options: [["", "Choose…"], ["70", "Up to 70°"], ["60", "Up to 60°"], ["45", "Only 45°"], ["0", "Even 45° droops"]]}
+    ],
+    compute(R) {
+      if (!R.fit || R.ovh === "") return null;
+      const notes = [];
+      if (R.fit === "tight") notes.push("Tight pegs usually mean slight over-extrusion: re-check flow pass 2. If flow is right, try PrusaSlicer's XY size compensation at −0.05 mm.");
+      if (R.fit === "loose") notes.push("Loose pegs point to under-extrusion or a low multiplier. Re-check flow before changing anything else.");
+      if (R.ovh === "45" || R.ovh === "0") notes.push("Weak overhangs: the nozzle may be too hot or cooling too low. Re-check the overhang fan (step 8), or try 5 °C cooler.");
+      const fitTxt = {snug: "snug fit", tight: "tight fit", loose: "loose fit", single: "fit not checked"}[R.fit];
+      return {kv: [["Peg fit", fitTxt], ["Clean overhangs", R.ovh === "0" ? "none" : "to " + R.ovh + "°", true]],
+        note: notes.join(" ") || "Everything checks out. Export the profile on step 11.", warn: notes.length > 0, apply: {}, label: `${fitTxt}, overhangs ${R.ovh === "0" ? "weak" : "to " + R.ovh + "°"}`};
+    }
+  }
+},
+{
+  id: "summary", n: 11, title: "Apply to PrusaSlicer", tag: "where each value goes",
+  short: "Every saved result for this filament, and the exact field it belongs in."
+}
+
+];
+// Ranges each finish test starts from when you switch what it varies.
+const FINISH_RANGES = {flow: {from: 8, to: 20}, speed: {from: 10, to: 30}, thickness: {from: 0.1, to: 0.5}, dist: {from: 0.3, to: 1.1}};
+// The fan PrusaSlicer already runs on this material: the overhang fan tower's floor.
+const normalFan = e => Math.max(+e.fan || 0, (SLICER && SLICER.maxFan && SLICER.maxFan[e.material]) ?? 50);
+const presetOf = s => typeof s.preset === "function" ? s.preset(P[s.id]) : s.preset;
+const doneKeyOf = s => s.doneKey ? s.doneKey(P[s.id]) : s.id;
+// Evenly spaced values for the swatch steps, rounded to tidy numbers.
+function spread(P) {
+  const n = Math.max(2, Math.min(6, Math.round(P.count || 5))), a = +P.from, b = +P.to;
+  return Array.from({length: n}, (_, i) => +(a + (b - a) * i / (n - 1)).toFixed(2));
+}
+
+/* ---------- state ---------- */
+let SLICER = null, MODELS = [];
+const SLICER_OK = () => !!(SLICER && SLICER.prusaslicer && SLICER.bundle);
+// Prusa's first-layer temperature for the material when the slicer is present (what sliced
+// files and the exported profile use); otherwise the old rule of thumb.
+const firstLayerTemp = e => (SLICER && SLICER.firstLayer && SLICER.firstLayer[e.material]) || e.temp + 5;
+const towerOf = P => { const m = MODELS.find(x => x.id === P.model); return m && m.boundaries && m.boundaries.length ? m : null; };
+let OCTO = null, busy = false, profiles = [], cur = newProfile("PETG (unsaved)", "PETG"), curDirty = false;
+cur.id = "";
+let stepId = store.get("cb.step", "esteps");
+if (stepId === "ironing" || stepId === "fuzzy") stepId = "finish";
+if (!STEPS.find(s => s.id === stepId)) stepId = "esteps";
+let P = {}, R = {}, view = null, lastGen = null;
+const stepById = id => STEPS.find(s => s.id === id);
+const TESTED = ["temp", "em", "k", "retract", "rspeed", "mvs", "livez", "ofan", "bfan", "bridge", "ironing", "fuzzy"];
+function ef(pid = PID) {
+  const e = JSON.parse(JSON.stringify(cur)), bp = cur.byPrinter || {};
+  e.src = {}; e.done = {}; e.doneElsewhere = {};
+  for (const k of TESTED) {
+    const mine = bp[pid] && bp[pid][k];
+    if (mine !== undefined && mine !== null) { e[k] = mine; e.src[k] = "here"; continue; }
+    const other = Object.entries(bp).filter(([id, v]) => id !== pid && v[k] !== undefined && v[k] !== null)
+      .sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0))[0];
+    if (other) { e[k] = other[1][k]; e.src[k] = other[0]; }
+    else if (k === "livez") e[k] = null;
+  }
+  Object.assign(e.done, (bp[pid] && bp[pid].done) || {});
+  for (const [id, v] of Object.entries(bp)) if (id !== pid) for (const sid in (v.done || {})) if (!e.done[sid] && !e.doneElsewhere[sid]) e.doneElsewhere[sid] = {id, label: v.done[sid]};
+  const m = MACH[pid] || {};
+  e.esteps = m.esteps ?? null;
+  if (m.esteps) e.done.esteps = `E-steps ${m.esteps}`;
+  return e;
+}
+function ctxNote(s) {
+  const p = PRN(), notes = [];
+  if (p.enclosed && ["temp", "retract", "mvs"].includes(s.id)) notes.push(`<b>${esc(p.name)} is enclosed.</b> Run this the way you'll actually print: door closed for PETG and ASA. For PLA, open the door or lift the top: a warm chamber softens PLA in the heat break (heat-creep jams) and changes bridging and stringing compared with an open printer. That's also why its results are kept separately from your other printer's.`);
+  if (p.mmu && s.id === "esteps") notes.push(`<b>${esc(p.name)} has an MMU3.</b> Load the filament to the nozzle from the LCD first, then unscrew the PTFE fitting on top of the extruder so you can mark the filament 120 mm above the intake. Refit it afterwards. This file doesn't call the MMU.`);
+  if (p.mmu && s.id !== "esteps" && s.id !== "summary") notes.push(isSliced(s)
+    ? `<b>MMU3:</b> sliced files use Prusa's own MMU3 start code: the printer asks which slot to load (<code>Tx</code>), loads it and runs Prusa's purge.`
+    : `<b>MMU3:</b> this file loads slot ${PR.mmuSlot + 1} (<code>T${PR.mmuSlot}</code>) before the purge line. Change the slot in Printer settings.`);
+  return notes.map(n => `<div class="note" style="margin-top:14px">${n}</div>`).join("");
+}
+
+// keepFor: after saving a result, stay on the same pass / finish of that step.
+function resetParams(keepFor) {
+  const old = keepFor && P[keepFor.id];
+  P = {}; R = {};
+  STEPS.forEach(s => { if (s.params) { P[s.id] = {}; s.params(ef()).forEach(p => P[s.id][p.id] = p.v); } });
+  if (old) for (const d of keepFor.params(ef())) if (d.sticky && old[d.id] !== undefined && old[d.id] !== P[keepFor.id][d.id]) {
+    P[keepFor.id][d.id] = old[d.id]; if (d.onChange) d.onChange(P[keepFor.id], old[d.id]);
+  }
+}
+
+/* ---------- persistence (server API) ---------- */
+function setStatus(kind, text) { const el = $("#status"); el.className = "status " + kind; el.lastElementChild.textContent = text; el.title = text; }
+async function api(method, url, body) {
+  const r = await fetch(url, {method, headers: body ? {"Content-Type": "application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+const byName = (a, b) => String(a.name).localeCompare(String(b.name));
+function upsertLocal(p) {
+  const c = JSON.parse(JSON.stringify(p)), i = profiles.findIndex(x => x.id === p.id);
+  if (i < 0) profiles.push(c); else profiles[i] = c;
+  profiles.sort(byName);
+}
+async function persist(p) {
+  if (!p.id) p.id = slug(p.name) + "-" + Math.random().toString(36).slice(2, 6);
+  const body = JSON.parse(JSON.stringify(p)); delete body.id;
+  setStatus("ok", "Saving…");
+  try {
+    const saved = await api("PUT", "/api/profiles/" + encodeURIComponent(p.id), body);
+    p.updatedAt = saved.updatedAt; upsertLocal(p); setStatus("ok", "Saved on server"); return true;
+  } catch (e) { setStatus("err", "Not saved: " + e.message); return false; }
+}
+function selectProfile(id) {
+  const p = profiles.find(x => x.id === id); if (!p) return;
+  cur = JSON.parse(JSON.stringify(p)); cur.byPrinter = cur.byPrinter || {};
+  store.set("cb.fil", id); resetParams(); renderAll();
+}
+async function loadProfiles() {
+  const list = (await api("GET", "/api/profiles")).map(p => { if (p.brand === undefined) { parseName(p); p.name = composeName(p) || p.name; } return p; });
+  list.sort(byName); return list;
+}
+async function initStore() {
+  try { const ps = await api("GET", "/api/printers"); if (ps.length) PRINTERS = ps; } catch {}
+  if (!PRINTERS.find(p => p.id === PID)) PID = PRINTERS[0].id;
+  PR = loadPR();
+  try { MACH = await api("GET", "/api/machines"); } catch { MACH = {}; }
+  try { SLICER = await api("GET", "/api/slicer"); } catch { SLICER = null; }
+  try { MODELS = await api("GET", "/api/models"); } catch { MODELS = []; }
+  resetParams();
+  try { profiles = await loadProfiles(); setStatus("ok", "Saved on server"); }
+  catch (e) { profiles = []; setStatus("err", "Server unreachable: " + e.message); }
+  const want = store.get("cb.fil", null);
+  if (profiles.length) selectProfile(profiles.find(p => p.id === want) ? want : profiles[0].id); else renderTop();
+  checkOcto(); setInterval(checkOcto, 20000);
+  // Another device may have saved results while this tab sat in the background.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) return;
+    checkOcto();
+    try {
+      const list = await loadProfiles(); profiles = list;
+      const p = cur.id && list.find(x => x.id === cur.id);
+      if (p && !curDirty && (p.updatedAt || 0) > (cur.updatedAt || 0)) { cur = JSON.parse(JSON.stringify(p)); renderAll(); }
+      else { renderTop(); renderRail(); }
+    } catch {}
+  });
+}
+async function checkOcto() {
+  if (document.hidden) return;
+  try { OCTO = await api("GET", "/api/octoprint?printer=" + encodeURIComponent(PID)); } catch (e) { OCTO = {configured: true, error: e.message}; }
+  const el = $("#octoStatus"), t = el.lastElementChild;
+  if (!OCTO.configured) { el.className = "status"; t.textContent = "OctoPrint not configured"; }
+  else if (OCTO.error) { el.className = "status err"; t.textContent = OCTO.error; }
+  else { el.className = "status " + (OCTO.connected && !OCTO.printing ? "ok" : "local"); t.textContent = "OctoPrint: " + OCTO.text; }
+  el.title = t.textContent;
+  if (!busy) renderGenActions();
+}
+
+/* ---------- rendering: top + drawers ---------- */
+function renderTop() {
+  const sel = $("#filSel");
+  const opts = profiles.map(p => `<option value="${esc(p.id)}"${p.id === cur.id ? " selected" : ""}>${esc(p.name)}</option>`);
+  if (!cur.id) opts.unshift(`<option value="" selected>${esc(cur.name)}</option>`);
+  sel.innerHTML = opts.join("");
+  const e = ef();
+  $("#filPeek").textContent = `${cur.material} · on ${PRN().name}: ${e.temp}°C · EM ${f(e.em)} · K ${f(e.k, 4)} · ${f(e.retract)} mm`;
+  $("#prSel").innerHTML = PRINTERS.map(p => `<option value="${esc(p.id)}"${p.id === PID ? " selected" : ""}>${esc(p.name)}</option>`).join("");
+  $("#prPeek").textContent = `${PR.nozzle} mm · ${PR.width} × ${PR.layer} · LA ${PR.la} · purge Y${PR.purgeY}`;
+  const P0 = PRN();
+  $("#printerLine").textContent = `${P0.name} · ${P0.model}${P0.mmu ? " + MMU3" : ""}${P0.enclosed ? " · ENCLOSED" : ""} · ${PR.nozzle} NOZZLE · LA ${PR.la}`.toUpperCase();
+}
+function fieldHTML(pre, p) {
+  const id = `${pre}_${p.id}`;
+  if (p.type === "check") return `<label class="fld chk" for="${id}"><span class="chkrow"><input type="checkbox" id="${id}" data-k="${p.id}"${p.v ? " checked" : ""}${p.disabled ? " disabled" : ""}><span>${esc(p.label)}</span></span>${p.hint ? `<small class="hint">${esc(p.hint)}</small>` : ""}</label>`;
+  if (p.type === "raw") return p.html();
+  if (p.type === "info") return `<div class="note" style="grid-column:1/-1;margin:0">${p.html(P[stepId] || {})}</div>`;
+  if (p.type === "select") return `<label class="fld" for="${id}"><span>${esc(p.label)}</span><div class="inp"><select id="${id}" data-k="${p.id}">${p.options.map(([v, l]) => `<option value="${esc(v)}"${String(v) === String(p.v) ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div>${p.hint ? `<small class="hint">${p.hint}</small>` : ""}</label>`;
+  if (p.type === "text") return `<label class="fld" for="${id}"><span>${esc(p.label)}</span><div class="inp"><input id="${id}" data-k="${p.id}" type="text" value="${esc(p.v)}"></div></label>`;
+  return `<label class="fld" for="${id}"><span>${esc(p.label)}</span><div class="inp"><input id="${id}" data-k="${p.id}" type="number" inputmode="decimal" step="${p.step ?? "any"}"${p.min != null ? ` min="${p.min}"` : ""}${p.max != null ? ` max="${p.max}"` : ""} value="${esc(p.v)}">${p.unit ? `<b>${p.unit}</b>` : ""}</div>${p.hint ? `<small class="hint">${p.hint}</small>` : ""}</label>`;
+}
+function renderFilDrawer() {
+  const F = [
+    {id: "brand", label: "Brand", type: "text", v: cur.brand || ""},
+    {id: "material", label: "Type", type: "select", v: cur.material, options: Object.keys(MAT).map(m => [m, m])},
+    {id: "modifier", label: "Modifier", type: "text", v: cur.modifier || "", hint: "Optional: Matte, Silk, CF, HF…"},
+    {id: "colour", label: "Colour", type: "text", v: cur.colour || ""},
+    {id: "name", type: "raw", html: () => `<div class="fld"><span>Name</span><div class="namepv" id="fil_namepv">${esc(composeName(cur) || "Fill in brand and type")}</div></div>`},
+    {id: "temp", label: "Nozzle", unit: "°C", v: cur.temp, step: 5}, {id: "bed", label: "Bed", unit: "°C", v: cur.bed, step: 5},
+    {id: "fan", label: "Fan", unit: "%", v: cur.fan, step: 5}, {id: "speed", label: "Wall speed", unit: "mm/s", v: cur.speed, step: 5},
+    {id: "em", label: "Extrusion mult.", unit: "", v: cur.em, step: 0.01}, {id: "k", label: "Linear Advance K", unit: "", v: cur.k, step: 0.005},
+    {id: "retract", label: "Retraction", unit: "mm", v: cur.retract, step: 0.1}, {id: "rspeed", label: "Retract speed", unit: "mm/s", v: cur.rspeed, step: 5},
+    {id: "mvs", label: "Max vol. speed", unit: "mm³/s", v: cur.mvs, step: 0.5},
+    {id: "ofan", label: "Overhang fan", unit: "%", v: cur.ofan || 0, step: 5, hint: "Fan for the steepest overhangs. 0 = off (Prusa's default). Step 8 tests it."},
+    {id: "bfan", label: "Bridge fan", unit: "%", v: cur.bfan || 0, step: 5, hint: "0 = Prusa's default for the material. Step 8 tests it."}
+  ];
+  $("#filBody").innerHTML = `<p class="hint" style="margin:10px 0 0;font-size:13px;color:var(--muted);max-width:70ch">Starting values for this filament. When you save a test result, it's stored for the selected printer and overrides these there. A printer with no result of its own uses the other printer's tested value until you test it. Step 11 shows where each value came from.</p><div class="grid-f" id="filGrid">${F.map(p => fieldHTML("fil", p)).join("")}</div>
+    <label class="fld" for="fil_notes" style="margin-top:10px"><span>Notes</span><textarea class="notes" id="fil_notes">${esc(cur.notes)}</textarea></label>
+    <div class="row-end"><a class="btn ghost" href="/api/export">Export all</a><label class="btn ghost" for="impFile">Import…</label><input class="vh" type="file" id="impFile" accept=".json,application/json">${cur.id ? `<button class="btn ghost" type="button" id="delBtn">Delete filament</button>` : ""}<button class="btn primary" type="button" id="filSave">${cur.id ? "Save changes" : "Save as new filament"}</button></div>`;
+  $("#filGrid").addEventListener("input", e => {
+    const k = e.target.dataset.k; if (!k) return;
+    const TEXT = ["brand", "material", "modifier", "colour"];
+    cur[k] = TEXT.includes(k) ? e.target.value : parseFloat(e.target.value);
+    if (TEXT.includes(k)) { cur.name = composeName(cur); $("#fil_namepv").textContent = cur.name || "Fill in brand and type"; }
+    curDirty = true;
+  });
+  $("#fil_notes").addEventListener("input", e => { cur.notes = e.target.value; curDirty = true; });
+  $("#filGrid").addEventListener("change", e => {
+    if (e.target.dataset.k === "material" && !cur.id) {
+      const keep = {name: cur.name, brand: cur.brand, modifier: cur.modifier, colour: cur.colour};
+      const n = newProfile(cur.name, cur.material); Object.assign(cur, n, keep); renderFilDrawer();
+    }
+    resetParams(); renderTop(); renderStep();
+  });
+  $("#filSave").onclick = async () => {
+    if (!(cur.brand || "").trim()) { toast("Fill in the brand first"); return; }
+    cur.name = composeName(cur);
+    if (await persist(cur)) { curDirty = false; store.set("cb.fil", cur.id); renderTop(); renderFilDrawer(); toast("Filament saved"); }
+  };
+  $("#impFile").onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const r = await api("POST", "/api/import", JSON.parse(await file.text()));
+      profiles = await loadProfiles(); toast(`Imported ${r.imported} profile${r.imported === 1 ? "" : "s"}`);
+      if (cur.id && profiles.find(p => p.id === cur.id)) selectProfile(cur.id); else if (profiles.length) selectProfile(profiles[0].id);
+    } catch (err) { toast("Import failed: " + err.message); }
+    e.target.value = "";
+  };
+  const del = $("#delBtn");
+  if (del) del.onclick = async () => {
+    if (del.dataset.arm !== "1") { del.dataset.arm = "1"; del.textContent = "Click again to delete"; setTimeout(() => { if (del.isConnected) { del.dataset.arm = ""; del.textContent = "Delete filament"; } }, 4000); return; }
+    const id = cur.id;
+    try { await api("DELETE", "/api/profiles/" + encodeURIComponent(id)); } catch (e) { toast("Couldn't delete: " + e.message); return; }
+    profiles = profiles.filter(p => p.id !== id);
+    if (profiles.length) selectProfile(profiles[0].id); else { cur = newProfile("PETG (unsaved)", "PETG"); resetParams(); renderAll(); }
+    toast("Deleted");
+  };
+}
+function renderPrDrawer() {
+  const F = [
+    {id: "nozzle", label: "Nozzle", unit: "mm", v: PR.nozzle, step: 0.05}, {id: "fil", label: "Filament Ø", unit: "mm", v: PR.fil, step: 0.05},
+    {id: "layer", label: "Test layer height", unit: "mm", v: PR.layer, step: 0.05}, {id: "width", label: "Line width", unit: "mm", v: PR.width, step: 0.05},
+    {id: "travel", label: "Travel speed", unit: "mm/s", v: PR.travel, step: 10}, {id: "zhop", label: "Z-hop on retract", unit: "mm", v: PR.zhop, step: 0.1},
+    {id: "purgeY", label: "Purge line Y", unit: "mm", v: PR.purgeY, step: 1, hint: "Prusa's stock purge runs at Y−3. OctoPrint flags that if its print volume starts at Y0."},
+    {id: "la", label: "Linear Advance", type: "select", v: PR.la, options: [["1.5", "LA 1.5 (FW 3.9+)"], ["1.0", "LA 1.0 (older FW)"]]},
+    ...(PRN().mmu ? [{id: "mmuSlot", label: "MMU3 slot for tests", type: "select", v: PR.mmuSlot, options: [0, 1, 2, 3, 4].map(i => [i, `Slot ${i + 1} (T${i})`])}] : [])
+  ];
+  $("#prBody").innerHTML = `<p class="hint" style="margin:10px 0 0;font-size:13px;color:var(--muted)">Settings for <b>${esc(PRN().name)}</b> (${esc(PRN().model)}), kept separately per printer.</p><div class="grid-f" id="prGrid">${F.map(p => fieldHTML("pr", p)).join("")}</div><div class="row-end"><button class="btn ghost" type="button" id="prReset">Reset to MK3S defaults</button></div>`;
+  $("#prGrid").addEventListener("change", e => {
+    const k = e.target.dataset.k; if (!k) return;
+    PR[k] = k === "la" ? e.target.value : parseFloat(e.target.value);
+    store.set("cb.printer." + PID, PR); resetParams(); renderTop(); renderStep();
+  });
+  $("#prReset").onclick = () => { PR = Object.assign({}, PR_DEF); store.set("cb.printer." + PID, PR); renderPrDrawer(); resetParams(); renderTop(); renderStep(); };
+}
+function railMark(s) {
+  const e = ef(), keys = s.doneKeys || [s.id];
+  const here = keys.map(k => e.done[k]).filter(Boolean).join(" · "), else_ = keys.map(k => e.doneElsewhere[k]).find(Boolean);
+  if (here) return `<span class="ck done" title="Tested on ${esc(PRN().name)}: ${esc(here)}"></span>`;
+  if (else_) return `<span class="ck other" title="Tested on ${esc(printerName(else_.id))}: ${esc(else_.label)}. Not yet on ${esc(PRN().name)}."></span>`;
+  return `<span class="ck" title="Not tested yet"></span>`;
+}
+function renderRail() {
+  $("#rail").innerHTML = STEPS.map(s => `<li${s.optional ? ' class="opt"' : ""}><button type="button" data-step="${s.id}"${s.id === stepId ? ' aria-current="step"' : ""}>
+    <span class="n">${s.n}</span><span class="t">${esc(s.title)}<small>${esc(s.tag)}</small></span>${s.id === "summary" ? "<span></span>" : railMark(s)}</button></li>`).join("");
+}
+
+/* ---------- step page ---------- */
+function renderStep() {
+  const s = stepById(stepId), main = $("#main");
+  if (s.id === "summary") { renderSummary(); return; }
+  const params = s.params(ef()).filter(p => !p.when || p.when(P[s.id])).map(p => Object.assign({}, p, {v: P[s.id][p.id]}));
+  const uploader = params.some(p => p.upload) ? `<div class="row-end" style="justify-content:flex-start;grid-column:1/-1;margin-top:0"><label class="btn ghost" for="stlFile">${s.id === "temp" ? "Upload 3MF or STL…" : "Upload STL…"}</label><input class="vh" type="file" id="stlFile" accept=".stl,.3mf,model/stl,model/3mf,application/sla"><span class="hint" style="font-size:12px;color:var(--muted)">Stored on the server for every device.</span></div>` : "";
+  main.innerHTML = `
+  <div class="stephead"><div class="big">${s.n}</div><h2>${esc(s.title)}${s.optional ? ' <span class="optbadge">Optional</span>' : ""}</h2><p>${esc(s.short)}</p></div>
+  ${ctxNote(s)}
+  <div class="cols">
+    <div>
+      <section class="sec explain"><h3>What it sets</h3>${s.explain.sets}</section>
+      <section class="sec explain"><h3>Why it's step ${s.n}</h3>${s.explain.why}</section>
+      <section class="sec explain"><h3>How to run and read it</h3>${s.explain.read}</section>
+      <section class="sec explain"><h3>Tradeoffs</h3><div class="tradeoff">${s.explain.trade}</div></section>
+    </div>
+    <div>
+      <section class="sec"><h3>Test settings</h3><div class="grid-f" id="params">${params.map(p => fieldHTML("p", p)).join("")}${uploader}</div></section>
+      <section class="sec"><h3>Print</h3>
+        <div class="card">
+          <div class="pv-head"><strong id="pvTitle">Preview</strong><span class="seg" id="viewSeg"></span></div>
+          <div class="canvas-wrap"><canvas id="pv" aria-label="Toolpath preview"></canvas></div>
+          <div class="stats" id="stats"></div>
+          <div class="actions" id="genActions"></div>
+          <div class="bands" id="bands"></div>
+          <details class="code"><summary>Show G-code</summary><pre id="gcodePre"></pre></details>
+        </div>
+      </section>
+      <section class="sec"><h3>Measure and save</h3><div class="result"><div class="rb" id="resultBox"></div></div></section>
+    </div>
+  </div>`;
+  $("#params").addEventListener("input", onParam);
+  $("#params").addEventListener("change", onParam);
+  const up = $("#stlFile");
+  if (up) up.onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    toast(`Uploading ${file.name}…`);
+    try {
+      const r = await fetch("/api/models?name=" + encodeURIComponent(file.name), {method: "POST", body: file});
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+      MODELS = await api("GET", "/api/models");
+      const key = s.params(ef()).find(p => p.upload).id;
+      P[s.id][key] = j.id; toast(`Uploaded ${j.name}`); renderStep();
+    } catch (err) { toast("Upload failed: " + err.message); }
+  };
+  view = isSliced(s) && s.sliceView ? (typeof s.sliceView === "function" ? s.sliceView(P[s.id]) : s.sliceView) : s.view === "diagram" ? "diagram" : s.view;
+  regen(); renderResult();
+}
+let regenT = 0;
+function onParam(e) {
+  const k = e.target.dataset.k; if (!k) return;
+  const text = e.target.tagName === "SELECT" || e.target.type === "text", check = e.target.type === "checkbox";
+  const s = stepById(stepId), v = check ? e.target.checked : text ? e.target.value : parseFloat(e.target.value);
+  if (!text && !check && isNaN(v)) return;
+  P[s.id][k] = v;
+  if (s.modeDefaults && k === "mode" && e.type === "change") { Object.assign(P[s.id], s.modeDefaults[v]); lastGen = null; renderStep(); return; }
+  const def = s.params(ef()).find(p => p.id === k);
+  if (def && def.onChange && e.type === "change") { def.onChange(P[s.id], v); lastGen = null; renderStep(); return; }
+  if (def && def.rerender && e.type === "change") { lastGen = null; renderStep(); return; }
+  clearTimeout(regenT); regenT = setTimeout(() => { regen(); if (s.result && s.result.fields.length >= 1) renderResult(); }, 160);
+}
+const isSliced = s => !!(s.sliced && P[s.id] && s.sliced(P[s.id]));
+const sliceKey = s => JSON.stringify([s.id, PID, cur.id, P[s.id], valuesFor()]);
+function valuesFor() { const e = ef(); return {temp: e.temp, bed: e.bed, fan: e.fan, em: e.em, k: e.k, retract: e.retract, rspeed: e.rspeed, mvs: e.mvs, ofan: +e.ofan || 0, bfan: +e.bfan || 0, bridge: e.bridge}; }
+function setViews(s) {
+  const views = s.view === "diagram" && !isSliced(s) ? [] : (isSliced(s) ? ["side", "top"] : s.view === "top" ? ["top"] : ["side", "top"]);
+  $("#viewSeg").innerHTML = views.map(v => `<button type="button" data-v="${v}" aria-pressed="${v === view}">${v === "side" ? "Side" : "Top"}</button>`).join("");
+  $("#viewSeg").onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { view = v; setViews(s); draw(); } };
+  $("#pvTitle").textContent = s.view === "diagram" && !isSliced(s) ? "Setup" : view === "side" ? "Side view · front" : "Top view · bed";
+}
+function regen() {
+  const s = stepById(stepId);
+  if (isSliced(s) && !SLICER_OK()) {
+    lastGen = null; setViews(s); $("#stats").innerHTML = ""; $("#bands").hidden = true;
+    $("#genActions").innerHTML = `<span class="msg">This test is sliced by PrusaSlicer, which only the self-hosted calbench has.</span>`;
+    draw(); return;
+  }
+  if (isSliced(s)) {
+    if (lastGen && lastGen.sliced && lastGen.step === s && lastGen.key === sliceKey(s)) { showGen(s); return; }
+    lastGen = null; setViews(s);
+    $("#stats").innerHTML = ""; $("#bands").innerHTML = ""; $("#bands").hidden = true; $("#gcodePre").textContent = "";
+    const needModel = s.id === "temp" && !P.temp.model;
+    $("#genActions").innerHTML = `<button class="btn primary" type="button" id="sliceBtn"${needModel ? " disabled" : ""}>Slice for ${esc(PRN().name)}</button><span class="msg">${needModel ? "Upload the tower STL to slice it." : `PrusaSlicer ${esc(SLICER.prusaslicer)} with Prusa's ${esc(PRN().name)} profile and your tested values.`}</span>`;
+    if (!needModel) $("#sliceBtn").onclick = () => runSlice(s);
+    draw();
+    return;
+  }
+  try { lastGen = s.gen(P[s.id], ef(), PR); } catch (err) { lastGen = null; $("#genActions").innerHTML = `<span class="msg">Couldn't generate: ${esc(err.message)}</span>`; return; }
+  lastGen.step = s; lastGen.text = lastGen.g.lines.join("\n") + "\n";
+  const g = lastGen.g, mins = Math.round(g.time / 60);
+  lastGen.statsList = [["Lines", g.lines.length.toLocaleString()], ["Filament", f(g.e / 1000, 2) + " m"], ["Est. time", (mins < 1 ? "<1" : mins) + " min"], ["Height", f(g.segs.reduce((a, x) => Math.max(a, x.z), 0), 1) + " mm"]];
+  showGen(s);
+}
+function showGen(s) {
+  $("#stats").innerHTML = lastGen.statsList.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("");
+  const pre = lastGen.text.split("\n", 122); $("#gcodePre").textContent = pre.slice(0, 120).join("\n") + (pre.length > 120 ? "\n…" : "");
+  setViews(s); renderBands(); renderGenActions(); draw();
+}
+async function runSlice(s) {
+  const btn = $("#sliceBtn"); btn.disabled = true; btn.textContent = "Slicing…";
+  $("#genActions .msg").textContent = s.id === "temp" ? "A tall tower can take a minute or two." : s.id === "validate" ? "Building the tile in OpenSCAD, then slicing (about 20 s)." : s.sliceMsg ? s.sliceMsg(P[s.id]) : "Slicing…";
+  const key = sliceKey(s);
+  try {
+    const r = await api("POST", "/api/slice", {...s.job(P[s.id], ef()), printer: PID, material: cur.material, values: valuesFor()});
+    if (stepById(stepId) !== s) return;
+    const bands = r.bands || [];
+    const objectBands = s.id === "flow" || (typeof s.objectBands === "function" ? s.objectBands(P[s.id]) : !!s.objectBands);
+    const zBands = s.id === "temp" || !!(s.zBands && s.zBands(P[s.id]));
+    const bandOf = zBands ? (z => { const i = bands.findIndex(b => z <= b.z1 + 1e-6); return i < 0 ? bands.length - 1 : i; }) : objectBands ? ((z, o) => o) : null;
+    lastGen = {step: s, sliced: true, key, text: r.gcode, g: {segs: parseGcode(r.gcode, bandOf)}, colorBands: !!bandOf,
+      bandValues: bands.map(b => b.value), warnings: r.warnings || [], unused: r.unused || []};
+    lastGen.bands = zBands ? bands.map(b => ({n: b.n, a: `${f(b.z0, 2)}–${f(b.z1, 2)} mm`, b: s.fmt ? s.fmt(P[s.id], b.value) : `${b.value} °C`}))
+      : objectBands ? bands.map(b => ({n: b.n, a: `${b.notches} notch${b.notches > 1 ? "es" : ""}`, b: s.fmt ? s.fmt(P[s.id], b.value) : `${b.value} %`})) : [];
+    lastGen.cols = s.cols ? s.cols(P[s.id]) : s.id === "temp" ? ["Block", "Height", "Temp"] : ["#", "Marking", "Flow"];
+    lastGen.statsList = [["Lines", r.stats.lines.toLocaleString()], ["Filament", r.stats.grams != null ? f(r.stats.grams, 1) + " g" : "—"], ["Est. time", r.stats.time || "—"], ["Height", f(r.stats.maxZ, 1) + " mm"]];
+    showGen(s); renderResult();
+    const warns = s.id === "validate" && P.validate.what === "tile"
+      ? lastGen.warnings.map(w => w.replace(/^PrusaSlicer stability check: (.*)$/, "Expected on the tile (70° undercut and the bridge): $1"))
+      : lastGen.warnings;
+    const extra = [...warns, ...(lastGen.unused.length ? [`The model only has ${bands.length} blocks; ${lastGen.unused.join(", ")} °C won't print.`] : [])];
+    if (extra.length) toast(extra.join(" · "));
+  } catch (e) {
+    if (stepById(stepId) !== s) return;
+    btn.disabled = false; btn.textContent = `Slice for ${PRN().name}`; $("#genActions .msg").textContent = e.message;
+  }
+}
+// Read extrusion moves back out of sliced G-code for the preview. Handles relative/absolute
+// modes; colours by block (Z) or by object for the flow squares.
+function parseGcode(text, bandOf) {
+  const segs = []; let x = 0, y = 0, z = 0, e = 0, absXYZ = true, absE = false, obj = -1; const objs = {};
+  for (const raw of text.split("\n")) {
+    if (raw.charCodeAt(0) === 59) {
+      if (raw.startsWith("; printing object ")) { const nm = raw.split(" ")[3]; if (!(nm in objs)) objs[nm] = +((nm.match(/_(\d+)\./) || [0, Object.keys(objs).length + 1])[1]) - 1; obj = objs[nm]; }
+      else if (raw.startsWith("; stop printing object")) obj = -1;
+      continue;
+    }
+    const c = raw.split(";")[0].trim(); if (!c) continue;
+    if (c === "G90") absXYZ = true; else if (c === "G91") absXYZ = false; else if (c === "M82") absE = true; else if (c === "M83") absE = false;
+    else if (c.startsWith("G92")) { const m = c.match(/E(-?[\d.]+)/); if (m) e = +m[1]; }
+    else if (c.startsWith("G1 ") || c.startsWith("G0 ")) {
+      let nx = x, ny = y, nz = z, de = 0;
+      for (const t of c.split(" ")) {
+        const v = parseFloat(t.slice(1)); if (isNaN(v)) continue;
+        switch (t[0]) {
+          case "X": nx = absXYZ ? v : x + v; break; case "Y": ny = absXYZ ? v : y + v; break;
+          case "Z": nz = absXYZ ? v : z + v; break; case "E": de = absE ? v - e : v; if (absE) e = v; break;
+        }
+      }
+      if (de > 0 && (nx !== x || ny !== y)) segs.push({t: 1, x0: x, y0: y, x1: nx, y1: ny, z: nz, b: bandOf ? bandOf(nz, obj) : -1, w: 0.45});
+      x = nx; y = ny; z = nz;
+    }
+  }
+  if (segs.length > 250000) { const k = Math.ceil(segs.length / 250000); return segs.filter((_, i) => i % k === 0); }
+  return segs;
+}
+function bandColor(i, n) {
+  const dark = isDark(); if (i < 0) return dark ? "#5b6762" : "#9aa6a0";
+  const t = n <= 1 ? 0 : i / (n - 1);
+  const hue = 172 - t * 140; return `hsl(${hue} ${dark ? 62 : 58}% ${dark ? 58 : 38}%)`;
+}
+function renderBands() {
+  const b = lastGen.bands, el = $("#bands"), s = lastGen.step;
+  if (!b.length) { el.innerHTML = ""; el.hidden = true; return; }
+  el.hidden = false;
+  const n = b.length, colored = lastGen.sliced ? lastGen.colorBands : (s.view !== "top" || s.id === "pa" || s.id === "firstlayer");
+  const cols = lastGen.cols || ["", "", ""];
+  el.innerHTML = `<table><thead><tr><th>${cols[0]}</th><th>${cols[1]}</th><th class="num">${cols[2]}</th>${s.id === "mvs" ? "<th>Note</th>" : ""}</tr></thead><tbody>${
+    b.slice().reverse().map((r, ri) => {
+      const i = n - 1 - ri; const sw = colored && (lastGen.sliced || (s.id !== "flow" && s.id !== "mvs")) ? `<span class="sw" style="background:${bandColor(i, n)}"></span>` : "";
+      return `<tr class="${r.warn ? "warn" : ""}"><td class="num" style="text-align:left">${sw}${esc(r.n)}</td><td>${esc(r.a)}</td><td class="num mono">${esc(r.b)}</td>${s.id === "mvs" ? `<td>${esc(r.warn || "")}</td>` : ""}</tr>`;
+    }).join("")}</tbody></table>`;
+}
+function renderGenActions() {
+  const el = $("#genActions"); if (!el || !lastGen) return;
+  const fname = `${slug(cur.name)}_${lastGen.step.id}_${PID}.gcode`;
+  const ok = OCTO && OCTO.configured && !OCTO.error;
+  const canPrint = ok && OCTO.allowPrint && OCTO.connected && !OCTO.printing;
+  const why = !ok ? (OCTO && OCTO.error ? OCTO.error : "") : !OCTO.allowPrint ? "Starting prints is disabled on the server." : !OCTO.connected ? "Printer isn't connected in OctoPrint." : OCTO.printing ? `Printer is busy (${OCTO.text}).` : "";
+  el.innerHTML = `${ok ? `<button class="btn primary" type="button" id="upBtn">Send to ${esc(PRN().name)}</button>` : ""}${canPrint ? `<button class="btn" type="button" id="prBtn">Send and print</button>` : ""}<button class="btn${ok ? "" : " primary"}" type="button" id="dlBtn">Download .gcode</button><button class="btn ghost" type="button" id="cpBtn">Copy</button><span class="msg"><span class="mono">${esc(fname)}</span>${why ? `<br>${esc(why)}` : ""}</span>`;
+  const upload = async print => {
+    busy = true; el.querySelectorAll("button").forEach(b => b.disabled = true);
+    try {
+      const r = await api("POST", "/api/octoprint/upload", {printer: PID, filename: fname, gcode: lastGen.text, print});
+      toast(print ? `Printing ${r.path} on ${r.printer}` : `Uploaded to ${r.printer}: ${r.path}`);
+    } catch (e) { toast(e.message); }
+    finally { busy = false; checkOcto(); }
+  };
+  if (ok) $("#upBtn").onclick = () => upload(false);
+  if (canPrint) {
+    const b = $("#prBtn");
+    b.onclick = () => {
+      if (b.dataset.arm !== "1") { b.dataset.arm = "1"; b.textContent = "Bed clear? Click to start"; setTimeout(() => { if (b.isConnected && !busy) { b.dataset.arm = ""; b.textContent = "Send and print"; } }, 5000); return; }
+      upload(true);
+    };
+  }
+  $("#dlBtn").onclick = () => {
+    const url = URL.createObjectURL(new Blob([lastGen.text], {type: "text/plain"}));
+    const a = document.createElement("a"); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  $("#cpBtn").onclick = async () => {
+    try { await navigator.clipboard.writeText(lastGen.text); toast("Copied the G-code"); }
+    catch { const d = $("details.code"); d.open = true; $("#gcodePre").textContent = lastGen.text; const r = document.createRange(); r.selectNodeContents($("#gcodePre")); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); toast("Selected the full G-code; press Ctrl+C"); }
+  };
+}
+
+/* ---------- result panel ---------- */
+function renderResult() {
+  const s = stepById(stepId), box = $("#resultBox"); if (!box) return;
+  const E = ef(), flds = s.result.fields(E, P[s.id], s);
+  R[s.id] = R[s.id] || {};
+  flds.forEach(fl => { if (!(fl.id in R[s.id])) R[s.id][fl.id] = fl.v; else fl.v = R[s.id][fl.id]; });
+  // drop stale select picks if the option list changed
+  flds.forEach(fl => { if (fl.type === "select" && !fl.options.some(o => String(o[0]) === String(fl.v))) { fl.v = ""; R[s.id][fl.id] = ""; } });
+  const dk = doneKeyOf(s), pk = presetOf(s), saved = E.done[dk], elsewhere = E.doneElsewhere[dk];
+  const presetBtn = pk && E[pk] && SLICER_OK() ? `<div class="row-end" style="justify-content:flex-start"><button class="btn" type="button" id="presetBtn">Download print profile</button><span class="hint" style="font-size:12px;color:var(--muted)">Prusa's ${esc(SLICER.printPreset)} with these settings on. Goes in PrusaSlicer's <code>print</code> folder.</span></div>` : "";
+  box.innerHTML = `<div class="grid-f" id="resF">${flds.map(fl => fieldHTML("r", fl)).join("")}</div><div class="out" id="out"></div>${saved ? `<p class="saved-line">Saved for ${esc(PRN().name)}: ${esc(saved)}</p>` : elsewhere ? `<p class="saved-line" style="color:var(--hi)">Tested on ${esc(printerName(elsewhere.id))} (${esc(elsewhere.label)}). ${esc(PRN().name)} uses that value until you save its own.</p>` : ""}${presetBtn}`;
+  if ($("#presetBtn")) $("#presetBtn").onclick = () => downloadPrintPreset(pk, E[pk]);
+  $("#resF").addEventListener("input", e => {
+    const k = e.target.dataset.k; if (!k) return;
+    const raw = e.target.value; R[s.id][k] = e.target.tagName === "SELECT" ? raw : (raw === "" ? "" : parseFloat(raw));
+    renderOut();
+  });
+  renderOut();
+}
+function renderOut() {
+  const s = stepById(stepId), out = $("#out"); if (!out) return;
+  const r = s.result.compute(R[s.id], P[s.id], ef(), s);
+  const target = s.id === "esteps" ? PRN().name : `${cur.name} on ${PRN().name}`;
+  if (!r) { out.innerHTML = `<p class="empty">Enter what you measured after the print. The calculated value appears here, ready to save to <b>${esc(target)}</b>.</p>`; return; }
+  out.innerHTML = r.kv.map(([k, v, main]) => `<div class="kv${main ? " main" : ""}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("") +
+    (r.code ? `<pre>${esc(r.code)}</pre>` : "") + (r.note ? `<div class="note${r.warn ? " warn" : ""}">${esc(r.note)}</div>` : "") +
+    `<div class="row-end"><button class="btn primary" type="button" id="applyBtn">Save to ${esc(target)}</button></div>`;
+  $("#applyBtn").onclick = async () => {
+    if (!cur.id && !(cur.brand || "").trim()) { $("#filDrawer").open = true; $("#fil_brand").focus(); toast("Fill in this filament's brand first, then save the result"); return; }
+    cur.name = composeName(cur);
+    if (s.id === "esteps") {
+      try { const saved = await api("PUT", "/api/machines/" + encodeURIComponent(PID), r.apply); MACH[PID] = {...(MACH[PID] || {}), ...saved}; }
+      catch (e) { toast("Not saved: " + e.message); return; }
+      renderTop(); renderRail(); renderStep(); toast(`Saved ${r.label} for ${PRN().name}`); return;
+    }
+    const bp = cur.byPrinter = cur.byPrinter || {}, mine = bp[PID] = bp[PID] || {};
+    mine.done = mine.done || {};
+    Object.assign(mine, r.apply); mine.updatedAt = Date.now();
+    if (!r.partial) mine.done[doneKeyOf(s)] = r.label; else mine.done[s.id + "_part"] = r.label;
+    if (s.id === "retract" && P.retract.mode === "speed") { const e = ef(); mine.done.retract = `${e.retract} mm @ ${e.rspeed} mm/s`; }
+    if (await persist(cur)) {
+      curDirty = false; store.set("cb.fil", cur.id); resetParams(s); renderTop(); renderRail(); renderFilDrawer(); renderStep();
+      toast(`Saved ${r.label}`);
+    }
+  };
+}
+
+async function downloadPrintPreset(kind, settings) {
+  try {
+    const name = `${SLICER.printPreset} - ${{ironing: "Ironing", fuzzy: "Fuzzy skin", bridge: "Tuned bridges"}[kind]} (${cur.name}, ${PRN().name})`;
+    const r = await api("POST", "/api/print-ini", {printer: PID, kind, settings, name});
+    const url = URL.createObjectURL(new Blob([r.ini], {type: "text/plain"}));
+    const a = document.createElement("a"); a.href = url; a.download = r.filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000); toast(`Downloaded ${r.filename}`);
+  } catch (e) { toast("Couldn't build the print profile: " + e.message); }
+}
+
+/* ---------- summary ---------- */
+function renderSummary() {
+  const e = ef(), P0 = PRN();
+  const src = k => e.src[k] === "here" ? `<span style="color:var(--good)">✓ tested on ${esc(P0.name)}</span>`
+    : e.src[k] ? `<span style="color:var(--hi)">from ${esc(printerName(e.src[k]))}, not tested here</span>`
+    : `<span style="color:var(--muted)">starting value</span>`;
+  const set = `<span style="color:var(--muted)">set by you</span>`;
+  const rows = [
+    ["E-steps", e.esteps ? `${e.esteps}` : "280 (stock)", "Printer EEPROM: M92 E… then M500. Per printer.", e.esteps ? `<span style="color:var(--good)">✓ tested on ${esc(P0.name)}</span>` : `<span style="color:var(--muted)">stock</span>`],
+    ["Live-Z", e.livez != null ? `${e.livez} mm` : "—", "Stored on the printer per steel sheet (Settings → Steel sheets).", e.livez != null ? src("livez") : `<span style="color:var(--muted)">not yet</span>`],
+    ["Nozzle temperature", `${e.temp} °C · first layer ${firstLayerTemp(e)} °C`, "Filament → Filament → Temperature", src("temp")],
+    ["Bed temperature", `${e.bed} °C`, "Filament → Filament → Bed", set],
+    ["Extrusion multiplier", f(e.em), "Filament → Filament → Extrusion multiplier", src("em")],
+    ["Linear Advance K", f(e.k, 4), "Filament → Custom G-code → Start G-code (replace any M900 line)", src("k")],
+    ["Retraction", `${e.retract} mm @ ${e.rspeed} mm/s`, "Filament → Filament Overrides → Retraction length / speed", e.src.retract === "here" || e.src.rspeed === "here" ? src(e.src.retract === "here" ? "retract" : "rspeed") : src("retract")],
+    ["Max volumetric speed", `${e.mvs} mm³/s`, "Filament → Advanced → Max volumetric speed", src("mvs")],
+    ["Fan", `${e.fan} %`, "Filament → Cooling → Min fan speed", set],
+    ["Overhang fan", +e.ofan > 0 ? `${e.ofan} % on the steepest overhangs` : "off", "Filament → Cooling → Dynamic fan speeds (in the exported profile)", +e.ofan > 0 ? src("ofan") : set],
+    ["Bridge fan", +e.bfan > 0 ? `${e.bfan} %` : `Prusa's ${(SLICER && SLICER.bridgeFan && SLICER.bridgeFan[e.material]) ?? "default"} %`, "Filament → Cooling → Bridges fan speed", +e.bfan > 0 ? src("bfan") : `<span style="color:var(--muted)">Prusa default</span>`]
+  ];
+  // side-by-side when there is more than one printer
+  let compare = "";
+  if (PRINTERS.length > 1) {
+    const all = PRINTERS.map(p => ({p, e: ef(p.id)}));
+    const line = (label, fn) => `<tr><td>${label}</td>${all.map(({e: x}) => `<td>${fn(x)}</td>`).join("")}</tr>`;
+    const v = (x, k, fmt) => `${fmt(x[k])}${x.src[k] === "here" ? " ✓" : ""}`;
+    compare = `<section class="sec"><h3>Both printers</h3><div class="tablewrap"><table class="sumtable cmp"><thead><tr><th>Setting</th>${all.map(({p}) => `<th>${esc(p.name)}</th>`).join("")}</tr></thead><tbody>
+      ${line("Nozzle", x => v(x, "temp", t => t + " °C"))}${line("Extrusion mult.", x => v(x, "em", t => f(t)))}${line("K", x => v(x, "k", t => f(t, 4)))}${line("Retraction", x => v(x, "retract", t => t + " mm"))}${line("Retract speed", x => v(x, "rspeed", t => t + " mm/s"))}${line("Max flow", x => v(x, "mvs", t => t + " mm³/s"))}
+      </tbody></table></div><p class="hint" style="font-size:13px;color:var(--muted);margin-top:6px">✓ = tested on that printer. Values without it are inherited or starting values.</p></section>`;
+  }
+  const snippet = `M900 K${f(e.k, 4)} ; Linear Advance, ${cur.name} on ${P0.name}`;
+  $("#main").innerHTML = `<div class="stephead"><div class="big">${stepById("summary").n}</div><h2>Apply to PrusaSlicer</h2><p>Values for <b>${esc(cur.name)}</b> on <b>${esc(P0.name)}</b>, and the field each belongs in.</p></div>
+  <section class="sec" style="margin-top:20px"><h3>${esc(P0.name)}</h3><div class="tablewrap"><table class="sumtable"><thead><tr><th>Setting</th><th>Value</th><th>Where it goes</th><th>Source</th></tr></thead><tbody>${
+    rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${r[3]}</td></tr>`).join("")}</tbody></table></div></section>
+  ${compare}
+  ${e.bridge || e.ironing || e.fuzzy ? `<section class="sec"><h3>Print settings</h3><div class="tablewrap"><table class="sumtable"><thead><tr><th>Setting</th><th>Values</th><th>Where it goes</th><th></th></tr></thead><tbody>
+    ${e.bridge ? `<tr><td>Bridges</td><td>${e.bridge.speed} mm/s · flow ratio ${e.bridge.flow}</td><td>Print Settings → Speed → Bridges, and Print Settings → Advanced → Bridge flow ratio. Use this one as your everyday print profile.</td><td><button class="btn" type="button" data-preset="bridge">Print profile</button></td></tr>` : ""}
+    ${e.ironing ? `<tr><td>Ironing</td><td>${e.ironing.flow} % · ${e.ironing.speed} mm/s · ${e.ironing.spacing} mm</td><td>Print Settings → Infill → Ironing, or per object: right-click → Add settings → Ironing</td><td><button class="btn" type="button" data-preset="ironing">Print profile</button></td></tr>` : ""}
+    ${e.fuzzy ? `<tr><td>Fuzzy skin</td><td>${e.fuzzy.thickness} mm thick · ${e.fuzzy.dist} mm points</td><td>Print Settings → Layers and perimeters → Fuzzy skin, or per object</td><td><button class="btn" type="button" data-preset="fuzzy">Print profile</button></td></tr>` : ""}
+    </tbody></table></div><p class="hint" style="font-size:13px;color:var(--muted);margin-top:6px">These are print settings, so they aren't in the filament profile above. Each button gives Prusa's print preset with only that change; ironing and fuzzy skin are usually switched on per object instead.</p></section>` : ""}
+  ${SLICER_OK() ? `<section class="sec"><h3>PrusaSlicer profile file</h3><div class="result"><div class="rb">
+    <p style="margin:0 0 10px;max-width:66ch">A complete filament profile for <b>${esc(P0.name)}</b>, built on Prusa's own preset with every value above. It only shows up in PrusaSlicer when that printer's profile is selected.</p>
+    <ol style="margin:0 0 10px;padding-left:20px;max-width:66ch"><li>Download it.</li><li>In PrusaSlicer: <i>Help → Show Configuration Folder</i>, open the <code>filament</code> folder, and put the file there.</li><li>Restart PrusaSlicer. It appears under User presets, named after the file.</li></ol>
+    <div class="row-end" style="justify-content:flex-start"><button class="btn primary" type="button" id="iniBtn">Download profile for ${esc(P0.name)}</button></div></div></div></section>` : ""}
+  <section class="sec"><h3>Filament start G-code line</h3><div class="result"><div class="rb"><pre class="mono" style="margin:0;padding:10px;background:var(--code-bg);border-radius:4px;overflow-x:auto">${esc(snippet)}</pre><div class="row-end"><button class="btn" type="button" id="cpSnip">Copy line</button></div></div></div></section>
+  ${PRINTERS.length > 1 ? `<section class="sec explain"><h3>Two printers, one slicer</h3><p>PrusaSlicer filament profiles aren't tied to a printer by default. If the two columns above agree within noise (temperature within 5 °C, multiplier within about 0.02, K within about 0.01), one filament profile serves both. If they don't, and the enclosure makes that likely for temperature and fan, save a second copy (for example "${esc(cur.name)} · ${esc(PRINTERS[1].name)}") and set its <i>Dependencies → Compatible printers</i> to that printer's profile, so each printer only ever shows its own.</p></section>` : ""}
+  ${cur.notes ? `<section class="sec explain"><h3>Notes</h3><p>${esc(cur.notes)}</p></section>` : ""}
+  <section class="sec explain"><h3>After this</h3><p>Save the PrusaSlicer filament profile, then print one real part. If something is off, re-run only the step that controls it: stringing → retraction, corner bulges → pressure advance, top-surface gaps → flow. A new roll of the same filament usually only needs the flow and temperature checks.</p></section>`;
+  $("#cpSnip").onclick = async () => { try { await navigator.clipboard.writeText(snippet); toast("Copied"); } catch { toast("Select the line and press Ctrl+C"); } };
+  document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => downloadPrintPreset(b.dataset.preset, e[b.dataset.preset]));
+  const ib = $("#iniBtn");
+  if (ib) ib.onclick = async () => {
+    try {
+      const name = `${cur.name} · ${P0.name}`;
+      const r = await api("POST", "/api/profile-ini", {printer: PID, material: cur.material, values: valuesFor(), name});
+      const url = URL.createObjectURL(new Blob([r.ini], {type: "text/plain"}));
+      const a = document.createElement("a"); a.href = url; a.download = r.filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000); toast(`Downloaded ${r.filename}`);
+    } catch (e) { toast("Couldn't build the profile: " + e.message); }
+  };
+}
+
+/* ---------- preview ---------- */
+function isDark() {
+  const t = document.documentElement.dataset.theme;
+  return t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+}
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function draw() {
+  const cv = $("#pv"); if (!cv) return;
+  if (!lastGen) {
+    const r0 = cv.getBoundingClientRect(), d0 = window.devicePixelRatio || 1;
+    cv.width = Math.max(1, r0.width * d0); cv.height = Math.max(1, r0.height * d0);
+    const c0 = cv.getContext("2d"); c0.setTransform(d0, 0, 0, d0, 0, 0); c0.clearRect(0, 0, r0.width, r0.height);
+    c0.fillStyle = css("--muted"); c0.font = `13px ${css("--f-body")}`; c0.textAlign = "center";
+    c0.fillText("Slice to see the toolpath", r0.width / 2, r0.height / 2);
+    return;
+  }
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr);
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = r.width, H = r.height, ink = css("--ink"), muted = css("--muted"), rule = css("--rule"), accent = css("--accent");
+  c.clearRect(0, 0, W, H);
+  c.font = `11px ${css("--f-mono")}`;
+  const s = lastGen.step;
+  if (s.view === "diagram") { drawDiagram(c, W, H, ink, muted, rule, accent); return; }
+  const segs = lastGen.g.segs.filter(x => x.t === 1), nb = lastGen.bands.length;
+  if (view === "top") {
+    const pad = 24, sc = Math.min((W - pad * 2) / PR.bx, (H - pad * 2) / PR.by);
+    const ox = (W - PR.bx * sc) / 2, oy = (H + PR.by * sc) / 2;
+    c.strokeStyle = rule; c.lineWidth = 1; c.strokeRect(ox, oy - PR.by * sc, PR.bx * sc, PR.by * sc);
+    c.fillStyle = muted; c.fillText("FRONT", ox, oy + 15); c.textAlign = "right"; c.fillText(`${PR.bx} × ${PR.by}`, ox + PR.bx * sc, oy + 15); c.textAlign = "left";
+    c.lineCap = "round";
+    const topZ = segs.reduce((a, x) => Math.max(a, x.z), 0);
+    const show = s.id === "firstlayer" || s.id === "pa" ? segs : segs.filter(x => x.z >= topZ - 0.35 || x.z <= 0.2001);
+    for (const g of show) {
+      c.strokeStyle = s.id === "pa" || s.id === "firstlayer" || (lastGen.sliced && lastGen.colorBands) ? bandColor(g.b, nb) : accent;
+      c.lineWidth = Math.max(0.8, (g.w || 0.45) * sc);
+      c.beginPath(); c.moveTo(ox + g.x0 * sc, oy - g.y0 * sc); c.lineTo(ox + g.x1 * sc, oy - g.y1 * sc); c.stroke();
+    }
+    return;
+  }
+  // side view: X horizontal, Z vertical
+  let xmin = Infinity, xmax = -Infinity, zmax = 0;
+  for (const g of segs) { xmin = Math.min(xmin, g.x0, g.x1); xmax = Math.max(xmax, g.x0, g.x1); zmax = Math.max(zmax, g.z); }
+  if (!isFinite(xmin)) return;
+  const padL = 44, padR = 16, padT = 16, padB = 26;
+  const sc = Math.min((W - padL - padR) / Math.max(10, xmax - xmin), (H - padT - padB) / Math.max(5, zmax));
+  const ox = padL + ((W - padL - padR) - (xmax - xmin) * sc) / 2 - xmin * sc, oy = H - padB;
+  c.strokeStyle = rule; c.lineWidth = 1; c.beginPath(); c.moveTo(padL - 6, oy + 0.5); c.lineTo(W - padR, oy + 0.5); c.stroke();
+  // z ticks
+  const stepZ = zmax > 40 ? 10 : zmax > 15 ? 5 : 2;
+  c.fillStyle = muted; c.textAlign = "right";
+  for (let z = 0; z <= zmax + 1e-6; z += stepZ) {
+    const y = oy - z * sc; c.fillText(z + "", padL - 10, y + 4);
+    c.strokeStyle = rule; c.globalAlpha = .5; c.beginPath(); c.moveTo(padL - 6, y + .5); c.lineTo(W - padR, y + .5); c.stroke(); c.globalAlpha = 1;
+  }
+  c.textAlign = "left"; c.fillText("Z mm", 4, padT + 2);
+  const lh = Math.max(1, PR.layer * sc * 0.9);
+  for (const g of segs) {
+    c.strokeStyle = lastGen.sliced ? (lastGen.colorBands ? bandColor(g.b, nb) : accent) : s.id === "mvs" ? mvsColor(g.b) : (s.id === "flow" ? accent : bandColor(g.b, nb));
+    c.lineWidth = s.id === "mvs" ? Math.max(1, P.mvs.h * sc * 0.9) : lh;
+    c.beginPath(); c.moveTo(ox + g.x0 * sc, oy - g.z * sc + lh / 2); c.lineTo(ox + g.x1 * sc + (g.x1 === g.x0 ? 0.6 : 0), oy - g.z * sc + lh / 2); c.stroke();
+  }
+}
+function mvsColor(i) {
+  const n = lastGen.g.segs.reduce((a, x) => Math.max(a, x.b), 1);
+  return bandColor(i, n + 1);
+}
+function drawDiagram(c, W, H, ink, muted, rule, accent) {
+  const cx = W * 0.42, top = H * 0.08, intake = H * 0.78, sc = (intake - top) / 130;
+  c.fillStyle = css("--code-bg"); c.strokeStyle = ink; c.lineWidth = 1.5;
+  c.fillRect(cx - 40, intake, 80, H * 0.14); c.strokeRect(cx - 40, intake, 80, H * 0.14);
+  c.fillStyle = muted; c.textAlign = "center"; c.fillText("EXTRUDER", cx, intake + H * 0.08);
+  c.strokeStyle = accent; c.lineWidth = 4; c.beginPath(); c.moveTo(cx, top); c.lineTo(cx, intake); c.stroke();
+  const markY = intake - 120 * sc, afterY = intake - 20 * sc;
+  c.strokeStyle = ink; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 12, markY); c.lineTo(cx + 12, markY); c.stroke();
+  c.setLineDash([4, 4]); c.strokeStyle = css("--hi"); c.beginPath(); c.moveTo(cx - 12, afterY); c.lineTo(cx + 12, afterY); c.stroke(); c.setLineDash([]);
+  c.textAlign = "left"; c.fillStyle = ink;
+  c.fillText("mark before: 120 mm", cx + 20, markY + 4);
+  c.fillStyle = css("--hi"); c.fillText("mark after: 20 mm left = exact", cx + 20, afterY + 4);
+  c.strokeStyle = muted; c.lineWidth = 1; c.beginPath(); c.moveTo(cx - 26, intake); c.lineTo(cx - 26, afterY); c.stroke();
+  c.fillStyle = muted; c.textAlign = "right"; c.fillText("measure", cx - 32, (intake + afterY) / 2 + 4); c.textAlign = "left";
+}
+
+/* ---------- wiring ---------- */
+function renderAll(keepStep) { renderTop(); renderFilDrawer(); renderPrDrawer(); renderRail(); renderStep(); }
+$("#rail").addEventListener("click", e => {
+  const b = e.target.closest("button[data-step]"); if (!b) return;
+  stepId = b.dataset.step; store.set("cb.step", stepId); renderRail(); renderStep();
+  if (matchMedia("(max-width:900px)").matches) $("#main").scrollIntoView({block: "start", behavior: "smooth"});
+});
+$("#filSel").addEventListener("change", e => { if (e.target.value) selectProfile(e.target.value); });
+$("#prSel").addEventListener("change", e => {
+  PID = e.target.value; store.set("cb.pid", PID); PR = loadPR(); OCTO = null;
+  resetParams(); renderAll(); checkOcto();
+});
+$("#newMat").innerHTML = Object.keys(MAT).map(m => `<option${m === "PETG" ? " selected" : ""}>${m}</option>`).join("");
+$("#newBtn").onclick = () => { $("#newWrap").hidden = false; $("#newBrand").focus(); };
+$("#newCancel").onclick = () => { $("#newWrap").hidden = true; };
+$("#newForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const p = newProfile("", $("#newMat").value);
+  Object.assign(p, {brand: $("#newBrand").value.trim(), modifier: $("#newMod").value.trim(), colour: $("#newColour").value.trim()});
+  if (!p.brand) return;
+  p.name = composeName(p);
+  if (await persist(p)) {
+    cur = JSON.parse(JSON.stringify(p)); store.set("cb.fil", p.id); $("#newWrap").hidden = true; ["#newBrand", "#newMod", "#newColour"].forEach(id => $(id).value = "");
+    stepId = "esteps"; store.set("cb.step", stepId); resetParams(); renderAll(); toast(`Created ${p.name}`);
+  }
+});
+let rT = 0; new ResizeObserver(() => { clearTimeout(rT); rT = setTimeout(draw, 60); }).observe(document.body);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { renderBands && lastGen && renderBands(); draw(); });
+new MutationObserver(() => { if (lastGen) { renderBands(); draw(); } }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+
+resetParams(); renderAll();
+initStore();
+})();
+</script>
+</body>
+</html>

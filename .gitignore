@@ -1,0 +1,10 @@
+# OctoPrint API keys: never commit
+.env
+.env.*
+!.env.example
+
+# Saved profiles, uploaded models and debug output
+data/
+
+*.zip
+*.tgz

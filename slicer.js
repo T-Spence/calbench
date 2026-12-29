@@ -170,8 +170,25 @@ async function slice(stls, cfg, {merge = false, keepPositions = false} = {}) {
   try {
     const ini = path.join(dir, "config.ini"), out = path.join(dir, "out.gcode");
     await fsp.writeFile(ini, toIni(cfg));
-    const log = await run(SLICER, ["--load", ini, ...(merge ? ["--merge"] : []), ...(keepPositions ? ["--dont-arrange"] : []), "--export-gcode", "--output", out, ...stls]);
-    const gcode = await fsp.readFile(out, "utf8");
+    const args = ["--load", ini, ...(merge ? ["--merge"] : []), ...(keepPositions ? ["--dont-arrange"] : []), "--export-gcode", "--output", out, ...stls];
+    const log = await run(SLICER, args);
+    let gcode;
+    try { gcode = await fsp.readFile(out, "utf8"); }
+    catch {
+      // PrusaSlicer sometimes exits 0 without writing anything (it reports the problem and
+      // gives up). Keep its output and the job's files, and say why on the page.
+      const keep = path.join(process.env.DATA_DIR || "/data", "debug", "slice-" + new Date().toISOString().replace(/[:.]/g, "-"));
+      try {
+        await fsp.mkdir(keep, {recursive: true});
+        for (const f of [ini, ...stls]) await fsp.copyFile(f, path.join(keep, path.basename(f))).catch(() => {});
+        await fsp.writeFile(path.join(keep, "prusa-slicer.log"), `${SLICER} ${args.join(" ")}\n\n${log}`);
+      } catch {}
+      const lines = log.split("\n").map(l => l.replace(/^\[[^\]]*\]\s*(\[[^\]]*\]\s*)*/, "").trim()).filter(l => l && !/^\d+ => /.test(l));
+      const flagged = lines.filter(l => /error|fail|cannot|invalid|exception|empty|outside|collid|not |unable/i.test(l));
+      const why = (flagged.length ? flagged : lines).slice(-4).join(" | ").slice(0, 500) || "no output at all";
+      console.error(`${new Date().toISOString()} prusa-slicer wrote no G-code; kept in ${keep}\n${log.slice(-4000)}`);
+      throw Object.assign(new Error(`PrusaSlicer finished without writing G-code: ${why} (files kept in data/debug/${path.basename(keep)})`), {status: 422});
+    }
     // PrusaSlicer prints "Detected print stability issues:", a blank line, the object name,
     // then the actual issues. Fold that into one readable warning.
     const ls = log.split("\n").map(l => l.replace(/^\[[^\]]*\]\s*(\[[^\]]*\]\s*)*/, "").trim());
@@ -530,20 +547,24 @@ async function jobTile(pr, req) {
     const ir = req.ironing;
     if (ir && ir.flow > 0) Object.assign(extra, {ironing: 1, ironing_type: "top", ironing_flowrate: ir.flow + "%", ironing_speed: ir.speed || 15, ironing_spacing: ir.spacing || 0.1});
     const {cfg} = buildConfig(pr, req.material, req.values, extra);
-    let input = stl;
+    let input = stl, keepPositions = false;
     // Fuzzy skin: only on the 210° face (the one plain face: no undercut, no tunnel), via a
     // modifier volume around that face, the way you'd add one in PrusaSlicer.
     const fz = req.fuzzy;
     if (fz && fz.thickness > 0) {
       const F = 50, R = F / Math.sqrt(3);
-      input = path.join(dir, "tile.3mf");
+      // A 3MF is opened like a project: PrusaSlicer 2.9 keeps objects where the file puts
+      // them rather than centring them (2.7 centred them). The tile is modelled around 0,0,
+      // so place it (and its modifier) at the bed centre and slice with --dont-arrange.
+      const at = m => ({...m, verts: m.verts.map(([x, y, z]) => [+(x + 125).toFixed(4), +(y + 105).toFixed(4), z])});
+      input = path.join(dir, "tile.3mf"); keepPositions = true;
       await fsp.writeFile(input, build3mf([{name: "tile.stl", volumes: [
-        {name: "tile.stl", type: "ModelPart", mesh: stlMesh(await fsp.readFile(stl))},
-        {name: "fuzzy face", type: "ParameterModifier", mesh: boxMesh(F / 2 - 1.5, F / 2 + 1, -R / 2, R / 2, -0.1, 8.1, 210),
+        {name: "tile.stl", type: "ModelPart", mesh: at(stlMesh(await fsp.readFile(stl)))},
+        {name: "fuzzy face", type: "ParameterModifier", mesh: at(boxMesh(F / 2 - 1.5, F / 2 + 1, -R / 2, R / 2, -0.1, 8.1, 210)),
           settings: {fuzzy_skin: "external", fuzzy_skin_thickness: fz.thickness, fuzzy_skin_point_dist: fz.dist || 0.8}}
       ]}]));
     }
-    const r = await slice([input], cfg);
+    const r = await slice([input], cfg, {keepPositions});
     return {gcode: r.gcode, bands: [], warnings: r.warnings};
   } finally { fsp.rm(dir, {recursive: true, force: true}).catch(() => {}); }
 }
