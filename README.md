@@ -60,7 +60,7 @@ way PrusaSlicer does, for:
 
 Then it overrides only what calbench tested: temperature (the first layer keeps
 Prusa's own first-layer temperature for the material, e.g. 230 °C for PETG, since
-that's set for adhesion, not by the tower), bed, extrusion multiplier, `M900 K` in the filament start G-code,
+that's set for adhesion, not by the tower), bed, extrusion multiplier, `M221 S100` and `M900 K` in the filament start G-code,
 retraction length and speed (as filament overrides), max volumetric speed,
 minimum fan, overhang and bridge fan, and bridge speed and flow ratio. Everything else (z-hop, travel speed, line widths, cooling
 slowdowns) is Prusa's tuned default for the MK3S. Override the printer preset
@@ -80,8 +80,12 @@ with `PRINTER_A_PRESET=…` or the print preset with `PRINT_PRESET=…` in `.env
   front = which one), already placed at its bed position, and PrusaSlicer runs with
   `--dont-arrange` so its auto-arrange can't move them. It slices them as separate
   labelled objects, and
-  calbench adds `M221` at the start of each object, relative to the start code's
-  own value (Prusa's MMU3 profile starts at `M221 S95`, not 100).
+  calbench adds `M221` at the start of each object, relative to the 100 % baseline.
+- **Flow baseline: 100 %.** Prusa's printer start code sets `M221 S95` for the whole
+  print. The filament start code runs after it, so calbench puts `M221 S100` there, in its
+  own slices and in the exported filament profile. Tests and real prints then run at the
+  same flow, and the extrusion multiplier is the only correction. Use the exported profile:
+  a multiplier typed into another profile prints 5 % lean.
 - **Overhangs & bridges, pass 1 (step 8): fan tower.** Overhang fan and bridge fan
   are *filament* settings, so they can't differ per object. Instead the tower
   (`models/fan_tower.scad`: one 8 mm block per value, each with a 60° and a 70°

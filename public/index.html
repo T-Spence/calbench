@@ -405,7 +405,7 @@ const STEPS = [
   gen(P, pf, pr) {
     const g = Builder(pf, pr, "E-steps check");
     [`; E-steps check — mark filament 120 mm above extruder intake first`,
-     "G90", "M83", "G28 W", "G1 Z50 F720", `M109 S${P.temp}`, "M117 Extruding - hands off",
+     "G90", "M83", "M221 S100 ; a cancelled print can leave this changed", "G28 W", "G1 Z50 F720", `M109 S${P.temp}`, "M117 Extruding - hands off",
      "G92 E0"].forEach(g.c);
     const n = Math.ceil(P.len / 50);
     for (let i = 0; i < n; i++) g.c(`G1 E${f(Math.min(50, P.len - i * 50))} F${P.rate}`);
@@ -557,7 +557,7 @@ const STEPS = [
     sets: `<p>The extrusion multiplier (PrusaSlicer: <i>Filament → Filament → Extrusion multiplier</i>). It corrects for this filament's real diameter and density versus nominal.</p>`,
     why: `<p>Temperature is fixed now, so viscosity won't move it. It comes before pressure advance because PA tunes pressure for a given flow; tune PA on the wrong flow and it is off as soon as you correct flow.</p>`,
     read: `<ul><li><b>Pass 1, wall thickness:</b> prints an open box with only the perimeters you choose. With calipers, measure each of the four walls at mid-height, away from corners and the seam. The expected thickness uses PrusaSlicer's perimeter-spacing model: <code>w + (n−1)·(w − h·(1 − π/4))</code>.</li><li><b>Pass 2, top surfaces (sliced):</b> run after saving pass 1. Prints solid squares, each at a slightly different flow (an <code>M221</code> per object). The notches on each square's front face say which one it is: 1 notch is the lowest flow. Pick the smoothest top: no gaps between lines, no ridges or rough patches.</li></ul>`,
-    trade: `<p>Calipers rest on the crests of the layer ridges, so readings run slightly thick and the result leans slightly under-extruded. That is the safer direction: a slightly low multiplier leaves tiny gaps in top surfaces, while a high one causes ridging, bulging corners and dimension creep. The other method, raising the multiplier until a solid top surface just closes, is more sensitive but subjective. Two perimeters average out wobble better than one. Different colours of the same brand often differ by 2–3%, so test each roll you care about.</p>`
+    trade: `<p>Calipers rest on the crests of the layer ridges, so readings run slightly thick and the result leans slightly under-extruded. That is the safer direction: a slightly low multiplier leaves tiny gaps in top surfaces, while a high one causes ridging, bulging corners and dimension creep. The other method, raising the multiplier until a solid top surface just closes, is more sensitive but subjective. The result assumes prints run at <code>M221 S100</code>. Prusa's start code sets 95, so the profile exported on step 11 sets it back to 100; use that profile rather than typing the multiplier into another one. Two perimeters average out wobble better than one. Different colours of the same brand often differ by 2–3%, so test each roll you care about.</p>`
   },
   params: pf => {
     const tops = P => P.pass === "tops", walls = P => P.pass !== "tops";
@@ -1435,7 +1435,7 @@ function renderSummary() {
     ["Live-Z", e.livez != null ? `${e.livez} mm` : "—", "Stored on the printer per steel sheet (Settings → Steel sheets).", e.livez != null ? src("livez") : `<span style="color:var(--muted)">not yet</span>`],
     ["Nozzle temperature", `${e.temp} °C · first layer ${firstLayerTemp(e)} °C`, "Filament → Filament → Temperature", src("temp")],
     ["Bed temperature", `${e.bed} °C`, "Filament → Filament → Bed", set],
-    ["Extrusion multiplier", f(e.em), "Filament → Filament → Extrusion multiplier", src("em")],
+    ["Extrusion multiplier", f(e.em), "Filament → Filament → Extrusion multiplier. Needs M221 S100 in the filament start G-code (in the exported profile).", src("em")],
     ["Linear Advance K", f(e.k, 4), "Filament → Custom G-code → Start G-code (replace any M900 line)", src("k")],
     ["Retraction", `${e.retract} mm @ ${e.rspeed} mm/s`, "Filament → Filament Overrides → Retraction length / speed", e.src.retract === "here" || e.src.rspeed === "here" ? src(e.src.retract === "here" ? "retract" : "rspeed") : src("retract")],
     ["Max volumetric speed", `${e.mvs} mm³/s`, "Filament → Advanced → Max volumetric speed", src("mvs")],
@@ -1453,7 +1453,7 @@ function renderSummary() {
       ${line("Nozzle", x => v(x, "temp", t => t + " °C"))}${line("Extrusion mult.", x => v(x, "em", t => f(t)))}${line("K", x => v(x, "k", t => f(t, 4)))}${line("Retraction", x => v(x, "retract", t => t + " mm"))}${line("Retract speed", x => v(x, "rspeed", t => t + " mm/s"))}${line("Max flow", x => v(x, "mvs", t => t + " mm³/s"))}
       </tbody></table></div><p class="hint" style="font-size:13px;color:var(--muted);margin-top:6px">✓ = tested on that printer. Values without it are inherited or starting values.</p></section>`;
   }
-  const snippet = `M900 K${f(e.k, 4)} ; Linear Advance, ${cur.name} on ${P0.name}`;
+  const snippet = `M221 S100 ; flow is set by the extrusion multiplier alone\nM900 K${f(e.k, 4)} ; Linear Advance, ${cur.name} on ${P0.name}`;
   $("#main").innerHTML = `<div class="stephead"><div class="big">${stepById("summary").n}</div><h2>Apply to PrusaSlicer</h2><p>Values for <b>${esc(cur.name)}</b> on <b>${esc(P0.name)}</b>, and the field each belongs in.</p></div>
   <section class="sec" style="margin-top:20px"><h3>${esc(P0.name)}</h3><div class="tablewrap"><table class="sumtable"><thead><tr><th>Setting</th><th>Value</th><th>Where it goes</th><th>Source</th></tr></thead><tbody>${
     rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${r[3]}</td></tr>`).join("")}</tbody></table></div></section>
@@ -1467,11 +1467,11 @@ function renderSummary() {
     <p style="margin:0 0 10px;max-width:66ch">A complete filament profile for <b>${esc(P0.name)}</b>, built on Prusa's own preset with every value above. It only shows up in PrusaSlicer when that printer's profile is selected.</p>
     <ol style="margin:0 0 10px;padding-left:20px;max-width:66ch"><li>Download it.</li><li>In PrusaSlicer: <i>Help → Show Configuration Folder</i>, open the <code>filament</code> folder, and put the file there.</li><li>Restart PrusaSlicer. It appears under User presets, named after the file.</li></ol>
     <div class="row-end" style="justify-content:flex-start"><button class="btn primary" type="button" id="iniBtn">Download profile for ${esc(P0.name)}</button></div></div></div></section>` : ""}
-  <section class="sec"><h3>Filament start G-code line</h3><div class="result"><div class="rb"><pre class="mono" style="margin:0;padding:10px;background:var(--code-bg);border-radius:4px;overflow-x:auto">${esc(snippet)}</pre><div class="row-end"><button class="btn" type="button" id="cpSnip">Copy line</button></div></div></div></section>
+  <section class="sec"><h3>Filament start G-code lines</h3><div class="result"><div class="rb"><pre class="mono" style="margin:0;padding:10px;background:var(--code-bg);border-radius:4px;overflow-x:auto">${esc(snippet)}</pre><div class="row-end"><button class="btn" type="button" id="cpSnip">Copy lines</button></div></div></div></section>
   ${PRINTERS.length > 1 ? `<section class="sec explain"><h3>Two printers, one slicer</h3><p>PrusaSlicer filament profiles aren't tied to a printer by default. If the two columns above agree within noise (temperature within 5 °C, multiplier within about 0.02, K within about 0.01), one filament profile serves both. If they don't, and the enclosure makes that likely for temperature and fan, save a second copy (for example "${esc(cur.name)} · ${esc(PRINTERS[1].name)}") and set its <i>Dependencies → Compatible printers</i> to that printer's profile, so each printer only ever shows its own.</p></section>` : ""}
   ${cur.notes ? `<section class="sec explain"><h3>Notes</h3><p>${esc(cur.notes)}</p></section>` : ""}
   <section class="sec explain"><h3>After this</h3><p>Save the PrusaSlicer filament profile, then print one real part. If something is off, re-run only the step that controls it: stringing → retraction, corner bulges → pressure advance, top-surface gaps → flow. A new roll of the same filament usually only needs the flow and temperature checks.</p></section>`;
-  $("#cpSnip").onclick = async () => { try { await navigator.clipboard.writeText(snippet); toast("Copied"); } catch { toast("Select the line and press Ctrl+C"); } };
+  $("#cpSnip").onclick = async () => { try { await navigator.clipboard.writeText(snippet); toast("Copied"); } catch { toast("Select the lines and press Ctrl+C"); } };
   document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => downloadPrintPreset(b.dataset.preset, e[b.dataset.preset]));
   const ib = $("#iniBtn");
   if (ib) ib.onclick = async () => {

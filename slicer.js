@@ -88,17 +88,21 @@ function filamentOverrides(base, v) {
       overhang_fan_speed_2: Math.round((top + norm) / 2), overhang_fan_speed_3: Math.min(top, norm)});
   } else if (v.ofan === 0) o.enable_dynamic_fan_speeds = 0;
   if (v.bfan > 0) o.bridge_fan_speed = Math.min(100, Math.round(v.bfan));
+  // Prusa's printer start code sets M221 S95 for the whole print. Filament start code runs after
+  // it, so M221 S100 here makes every print run at the flow the tests were measured at: the
+  // extrusion multiplier is then the only flow correction. This goes into exported profiles too.
+  const startCode = base.start_filament_gcode || '""', isQuoted = /^".*"$/.test(startCode);
+  let body = isQuoted ? startCode.slice(1, -1) : startCode, tested = "";
   if (v.k != null) {
     // Prusa's start code carries two M900 lines (LA 1.5 and LA 1.0 firmware), each wrapped in
     // its own {if}…{endif} logic. Drop every whole line containing M900 when its {if}/{endif}
     // balance (so no template block is left open), then put the tested value first.
-    const val = base.start_filament_gcode || '""';
-    const quoted = /^".*"$/.test(val), body = quoted ? val.slice(1, -1) : val;
     const opens = t => (t.match(/\{if\b/g) || []).length, closes = t => (t.match(/\{endif\}/g) || []).length;
     const kept = body.split("\\n").filter(line => !(/M900\b/.test(line) && opens(line) === closes(line)));
-    const rest = kept.join("\\n").replace(/M900 K[\d.]+/g, ";");  // any unbalanced leftovers: neutralise just the command
-    o.start_filament_gcode = `"M900 K${v.k} ; calbench tested value\\n${rest}"`;
+    body = kept.join("\\n").replace(/M900 K[\d.]+/g, ";");  // any unbalanced leftovers: neutralise just the command
+    tested = `M900 K${v.k} ; calbench tested value\\n`;
   }
+  o.start_filament_gcode = `"M221 S100 ; calbench: flow is set by the extrusion multiplier alone\\n${tested}${body}"`;
   return o;
 }
 
@@ -281,12 +285,12 @@ async function threeMfToStl(buf, outStl) {
   } finally { fsp.rm(dir, {recursive: true, force: true}).catch(() => {}); }
 }
 
-// Per-object flow: M221 at the start of each labelled object, relative to the baseline the
-// start G-code set (Prusa's MMU profiles start at M221 S95), restored when the object ends.
+// Per-object flow: M221 at the start of each labelled object, relative to the baseline in force
+// when the first layer starts (the last M221 of the start code), restored when the object ends.
 function perObjectFlow(gcode, pctByObject) {
   const lines = gcode.split("\n"), out = [];
   let baseline = 100;
-  const first = gcode.match(/^M221 S(\d+)/m); if (first) baseline = +first[1];
+  const start = [...gcode.split(/^;LAYER_CHANGE/m, 1)[0].matchAll(/^M221 S(\d+)/gm)].pop(); if (start) baseline = +start[1];
   for (const l of lines) {
     out.push(l);
     let m = l.match(/^; printing object (\S+)/);
